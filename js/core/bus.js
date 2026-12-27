@@ -1,0 +1,8 @@
+// 事件总线：玩法只管发消息，界面自己来听。这样 js/play 里不碰网页元素，可以脱离浏览器测试。
+//   sentence        句子变了        hud           面子或剩余数变了
+//   begin           开演            hint(文字)    弹一句提示
+//   ask({id})       有人质问        answered      答完了
+//   end             收场
+const listeners = {};
+export const listen = (name, fn) => (listeners[name] ??= []).push(fn);
+export const emit = (name, ...args) => listeners[name]?.forEach(fn => fn(...args));

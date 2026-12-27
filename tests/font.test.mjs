@@ -1,0 +1,18 @@
+// 大字用的是裁剪过的字体，缺的字会变成系统字体，很难看。这里检查所有大字都在里面
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { WORDS } from '../js/data/words.js';
+
+const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
+const have = new Set(read('font-chars.txt'));
+const missing = s => [...s].filter(c => c > ' ' && !have.has(c)).join('');
+
+test('词库里的大字都有字形', () => {
+  for (const [id, w] of Object.entries(WORDS)) for (const k of ['t', 'do', 'a', 'b', 'q']) if (w[k]) assert.equal(missing(w[k]), '', `${id}.${k}：“${w[k]}”`);
+});
+test('台上喊的话都有字形', () => {
+  for (const dir of ['../js/play/', '../js/render/']) for (const f of readdirSync(new URL(dir, import.meta.url))) {
+    for (const [, s] of read(dir + f).matchAll(/(?:shout|text)\('([^']+)'/g)) assert.equal(missing(s), '', `${f}：“${s}”`);
+  }
+});

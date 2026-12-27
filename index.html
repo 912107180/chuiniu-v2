@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>吹牛</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="拼一句大话，再亲手把它演出来。演砸了就吹破了。">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header><h1>吹牛</h1><span id="coin"></span><button id="book">吹牛录</button><button id="snd">有声</button></header>
+<div id="say" aria-live="off"></div>
+<div id="box">
+  <canvas id="c" aria-label="戏台"></canvas>
+  <div id="hud" hidden><span id="face"></span><span id="left"></span></div>
+  <div id="hint" hidden></div>
+</div>
+<div id="pan"></div>
+<section id="rec" hidden><div>
+  <h2>吹牛录</h2>
+  <p id="rank" style="margin:0;font-weight:800"></p>
+  <ul id="list"></ul>
+  <p id="stat"></p>
+  <button id="back" class="go">回酒馆</button>
+</div></section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+// 最上面那句话
+import { $, fmt } from '../core/util.js';
+import { SLOTS, WORDS } from '../data/words.js';
+import { game } from '../core/state.js';
+import { inSlot, mult, unit, wordText } from '../core/sentence.js';
+import { change } from '../play/heckle.js';
+import { compose } from './compose.js';
+
+/** 改口的词划掉原话 */
+const label = w => (w.l === 0 ? `<s>${WORDS[w.id].t}</s> ${wordText(w)}` : wordText(w));
+const nowrap = html => `<span>${html}</span>`;
+
+function chip(slot, placeholder, i) {
+  const words = inSlot(slot), cur = game.mode === 'talk' && game.slot === i ? 'cur' : '';
+  if (!words.length) return `<button class="no ${cur}" data-i="${i}">${placeholder}</button>`;
+  return words.map(w => `<button class="l${w.l} ${cur}" data-i="${i}" data-w="${w.id}" ${game.mode === 'play' && w.l ? `aria-label="${wordText(w)}，点一下改口"` : ''}>${label(w)}</button>`).join('，</span><span>');
+}
+
+/** 重画这句话，四个空都填满了返回 true */
+export function renderSentence() {
+  $('say').innerHTML = (game.words.length ? `<em>牛 ×${fmt(mult())}</em>` : '')
+    + nowrap('我' + chip('st', '什么状态', 0) + '，') + nowrap(chip('me', '靠什么', 1) + '，')
+    + '打发了' + nowrap(chip('nu', '多少', 2) + unit()) + nowrap(chip('fo', '对手', 3) + '。')
+    + inSlot('ex').map(w => `<span>而且<button class="l${w.l}" data-w="${w.id}">${label(w)}</button>。</span>`).join('');
+  return SLOTS.every(([s]) => inSlot(s).length);
+}
+
+$('say').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (game.mode === 'talk' && b.dataset.i) { game.slot = +b.dataset.i; compose(); }
+  else if (game.mode === 'play' && !game.round.ask && b.dataset.w) change(b.dataset.w, 0);
+});

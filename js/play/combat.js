@@ -1,0 +1,74 @@
+// 打中、打飞、丢脸
+import { calm, hypot, rand } from '../core/util.js';
+import { game } from '../core/state.js';
+import { level } from '../core/sentence.js';
+import { save } from '../core/store.js';
+import { clap, muted, pop, tone } from '../core/audio.js';
+import { emit } from '../core/bus.js';
+import { makeFoe } from './foes.js';
+import { end } from './round.js';
+
+/** 台上飘一行字，big 为大字 */
+export const shout = (s, x, y, big) => {
+  const G = game.round;
+  if (G.texts.length < 14) G.texts.push({ s, x, y, l: big ? 1.3 : .75, b: big });
+};
+
+/** 被说服的客气地离场 */
+export const bowOut = (e, dx) => game.round.flying.push({ e, vx: dx * 50, vy: -20, a: 0, va: 0, l: 1.1, nice: 1 });
+
+/** 打飞一个，(dx, dy) 是飞出去的方向 */
+export function kill(e, dx, dy) {
+  game.round.flying.push({ e, vx: dx * rand(300, 460), vy: dy * 300 - rand(120, 220), a: 0, va: rand(-12, 12), l: .9 });
+  dismiss(e);
+}
+
+/** 算作打发了：记数，会分裂的在这里分裂 */
+export function dismiss(e) {
+  const G = game.round;
+  e.dead = 1; G.out++; pop();
+  const maxGen = level('split') === 2 ? 2 : level('split') === 1 ? 1 : 0;
+  if (e.gen < maxGen && !e.boss) for (const s of [-1, 1]) {
+    const c = makeFoe(0, e.x + s * 14, e.y, { gen: e.gen + 1, z: Math.pow(.72, e.gen + 1), stn: .45 });
+    c.kx = s * 190; c.ky = -60;
+    G.foes.push(c); G.total++;
+  }
+  emit('hud');
+}
+
+/** 打一下，power 是几点伤害。打发掉了返回 1，否则返回 0 */
+export function hit(e, dx, dy, power) {
+  if (e.dead) return 0;
+  e.hp -= power;
+  const q = hypot(dx, dy) || 1;
+  if (e.hp <= 0) { kill(e, dx / q, dy / q); return 1; }
+  e.kx = dx / q * (e.boss ? 120 : 210);
+  e.ky = dy / q * (e.boss ? 120 : 210);
+  e.an = 1; e.st = 0; e.fl = .16;
+  tone(180, .1, .12, 'square', 90);
+  return 0;
+}
+
+/** 一次打发一片，台下叫好 */
+export function applaud(n) {
+  const G = game.round;
+  if (n < 4) return;
+  G.cheer = .6;
+  shout(n >= 8 ? '绝了！' : '好！', G.hero.x, G.hero.y - 70, 1);
+  clap();
+}
+
+export function loseFace(why) {
+  const G = game.round, st = game.st;
+  if (G.inv > 0) return;
+  G.face--; G.inv = 1; G.by = why; G.shake = calm ? 0 : 8;
+  shout('丢脸！', G.hero.x, G.hero.y - 60, 1);
+  tone(220, .35, .18, 'sawtooth', 70);
+  try { muted || navigator.vibrate?.(80); } catch { /* 不支持震动 */ }
+  emit('hud');
+  if (G.face <= 0) return end(false);
+  if (!st.tip || (G.face === 1 && st.n < 4)) {
+    st.tip = 1; save('st', st);
+    G.hint = 2.8; emit('hint', '撑不住？点最上面的词改口');
+  }
+}
