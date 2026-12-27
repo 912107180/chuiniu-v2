@@ -17,6 +17,9 @@ export const FX = {
   alien: { side: 70 },
   ship: { half: 38, up: 26 },
   giant: 1.35,                                        // 招式变大几倍
+  manual: 1.18,
+  palm: { gap: 3, see: 230, reach: 215, half: 40 },   // 多近才出掌、推多远、半宽
+  clone: { r: 62, spin: 2.4, touch: 15, gap: .5 },    // 离多远绕着转、转多快、多近算碰到、多久碰一次
 };
 
 /** 每隔 gap 秒轮到一次。刚说出口时很快就来第一次，让人马上看见 */
@@ -27,8 +30,13 @@ function due(G, k, gap, dt) {
   return true;
 }
 
-/** 说过自己是巨人，招式就变大 */
-export const big = () => (told('giant') ? FX.giant : 1);
+/** 说过自己是巨人、捡过秘籍，招式就变大 */
+export const big = () => (told('giant') ? FX.giant : 1) * (told('manual') ? FX.manual : 1);
+/** 两个分身现在在哪 */
+export const clones = () => {
+  const n = told('clone') * 2, { x, y } = game.round.hero;
+  return Array.from({ length: n }, (_, i) => { const a = game.round.t * FX.clone.spin + i / n * Math.PI * 2; return [x + Math.cos(a) * FX.clone.r, y + Math.sin(a) * FX.clone.r * .8]; });
+};
 /** 飞船的光现在照着哪 */
 export const shipX = () => game.stage.w * (.5 + Math.sin(game.round.t * .7) * .36);
 /** 第 i 道光现在朝哪边 */
@@ -45,6 +53,8 @@ export function bend(e, go, ux, uy, d, forGran) {
 
 export function stepFacts(G, dt) {
   if (told('bolt') && due(G, 'bolt', FX.bolt.gap, dt)) zap(G);
+  if (told('palm') && due(G, 'palm', FX.palm.gap, dt)) push(G);
+  if (told('clone')) brawl(G);
   if (told('storm')) thunder(G, dt);
   G.quake -= dt;
   if (told('quake') && due(G, 'quake', FX.quake.gap, dt)) shake(G);
@@ -60,14 +70,43 @@ export function stepFacts(G, dt) {
   }
 }
 
+/** r 以内最近的一个 */
+function closest(G, r) {
+  let best = null, min = r;
+  for (const e of G.foes) { const d = hypot(e.x - G.hero.x, e.y - G.hero.y); if (!e.dead && d < min) { min = d; best = e; } }
+  return best;
+}
+
 function zap(G) {
-  const h = G.hero;
-  let best = null, min = FX.bolt.reach;
-  for (const e of G.foes) { const d = hypot(e.x - h.x, e.y - h.y); if (!e.dead && d < min) { min = d; best = e; } }
+  const h = G.hero, best = closest(G, FX.bolt.reach);
   if (!best) { G.tick.bolt = .3; return; } // 够不着就等一会儿再看
   G.fx.push({ k: 'z', x: h.x, y: h.y - 10, X: best.x, Y: best.y, l: .25, m: .25 });
   hiss(.12, .2, 3000);
   hit(best, best.x - h.x, best.y - h.y, 2);
+}
+
+/** 降龙十八掌：朝最近的那个推一掌，一条线上的全掀开 */
+function push(G) {
+  const h = G.hero, P = FX.palm, best = closest(G, P.see);
+  if (!best) { G.tick.palm = .3; return; }
+  const a = Math.atan2(best.y - h.y, best.x - h.x), c = Math.cos(a), s = Math.sin(a);
+  G.fx.push({ k: 'p', x: h.x, y: h.y, a, r: P.reach, l: .45, m: .45 });
+  hiss(.35, .3, 700); tone(200, .35, .2, 'sawtooth', 70);
+  for (const e of [...G.foes]) {
+    const dx = e.x - h.x, dy = e.y - h.y, along = dx * c + dy * s;
+    if (e.dead || along < 0 || along > P.reach || Math.abs(dy * c - dx * s) > P.half + e.r) continue;
+    hit(e, c, s, 2);
+    if (!e.dead) { e.kx = c * 460; e.ky = s * 460; }
+  }
+}
+
+/** 分身碰到谁就给谁一下 */
+function brawl(G) {
+  for (const [x, y] of clones()) for (const e of [...G.foes]) {
+    if (e.dead || G.t < e.cl || hypot(e.x - x, e.y - y) > e.r + FX.clone.touch) continue;
+    e.cl = G.t + FX.clone.gap;
+    hit(e, e.x - G.hero.x, e.y - G.hero.y, 1);
+  }
 }
 
 /** 先亮个圈，过一会儿才劈，对手和主角都躲得开 */

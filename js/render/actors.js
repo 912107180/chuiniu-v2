@@ -49,6 +49,21 @@ const DRAW = {
     for (const s of [-5, 0, 5]) { X.moveTo(s, 3); X.lineTo(s - 3, 11); }
     X.stroke();
   },
+  tiger(e, bob, white) {
+    const cat = level('tiger') === 0, fur = white ? W : cat ? '#e9b25c' : '#f08a24';
+    X.strokeStyle = K; X.lineWidth = 3; X.beginPath(); X.moveTo(0, 8); X.lineTo(0, 40); X.stroke(); X.lineWidth = 4;
+    if (cat) X.scale(.78, .78);
+    X.save(); X.translate(-20, -4); X.rotate(bob * .15); X.lineWidth = 9; X.beginPath(); X.moveTo(0, 0); X.quadraticCurveTo(-16, -4, -12, -22); X.stroke();
+    X.strokeStyle = fur; X.lineWidth = 4; X.stroke(); X.restore(); X.lineWidth = 4;
+    shape('M-22 -4 Q-20 -12 -12 -12 Q-2 -15 9 -13 Q7 -24 14 -22 L18 -18 L26 -18 L30 -22 Q37 -23 35 -13 Q38 -2 33 4 Q28 9 21 7 Q17 10 15 11 L16 21 L8 21 L6 12 L-6 12 L-7 21 L-15 21 L-16 10 Q-22 6 -22 -4Z', fur, K);
+    oval(28, 1, 7, 5, W); X.fillStyle = K; dot(28, -2, 2.2);
+    for (const x of [18, 29]) dot(x, -8, 2.4);
+    X.strokeStyle = K; X.lineWidth = 3; X.beginPath();
+    for (const x of [-14, -6, 2]) { X.moveTo(x, -12); X.lineTo(x + 2, -2); }
+    if (!cat) { X.lineWidth = 2; for (const y of [-19, -16, -13]) { X.moveTo(20.5, y); X.lineTo(27, y); } X.moveTo(23.7, -19); X.lineTo(23.7, -13); } // 头上一个王字
+    X.stroke();
+    if (e.boss) shape('M10 -24 L8 -38 L15 -31 L20 -41 L24 -31 L31 -36 L28 -22Z', Y, K);
+  },
 };
 
 export function drawFoe(e, ghost) {

@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header><h1>吹牛</h1><span id="coin"></span><button id="book">吹牛录</button><button id="snd">有声</button></header>
+<header><h1>吹牛</h1><span id="coin"></span><button id="tavern">酒馆</button><button id="book">吹牛录</button><button id="finish" hidden>收尾</button><button id="snd">有声</button></header>
 <div id="say" aria-live="off"></div>
 <div id="box">
   <canvas id="c" aria-label="戏台"></canvas>
@@ -19,9 +19,15 @@
 <section id="rec" hidden><div>
   <h2>吹牛录</h2>
   <p id="rank" style="margin:0;font-weight:800"></p>
-  <ul id="list"></ul>
+  <div id="list"></div>
   <p id="stat"></p>
-  <button id="back" class="go">回酒馆</button>
+  <button id="back" class="go">回去吹牛</button>
+</div></section>
+<section id="tav" hidden><div>
+  <h2>酒馆听故事</h2>
+  <p id="tavCoins"></p>
+  <ul id="stories"></ul>
+  <button id="tavBack" class="go">回去吹牛</button>
 </div></section>
 <script type="module" src="js/main.js"></script>
 </body>

@@ -5,7 +5,7 @@ import { game } from '../core/state.js';
 import { count, inSlot, level, mult } from '../core/sentence.js';
 import { FONT, K, RD, W, X, Y, dot, oval, ring, shape, text } from './canvas.js';
 import { drawBowlBody, drawCow, drawFoe, drawGranny, drawHero } from './actors.js';
-import { broomHead } from './methods.js';
+import { beltLoop, broomHead } from './methods.js';
 import { drawCurtain, drawScene } from './scene.js';
 
 /* ---------- 慢慢变的量 ---------- */
@@ -123,6 +123,7 @@ function drawTeller(t, base, x, y) {
   X.restore();
 
   PROPS[st]?.(x, y, b, ks, t);
+  if (me === 'belt') at(x, y - 4 * b, 1.35 * b * km, () => beltLoop(t));
   if (me === 'talk') at(x + 14 * b, y - 92 * b, b * km, () => {
     shape('M-52 -20 Q-52 -28 -44 -28 L44 -28 Q52 -28 52 -20 L52 6 Q52 14 44 14 L4 14 L-10 28 L-10 14 L-44 14 Q-52 14 -52 6Z', W, K);
     label('你听我说', 1, 21);

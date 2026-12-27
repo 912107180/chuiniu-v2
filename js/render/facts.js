@@ -73,6 +73,7 @@ export function drawFront(G, t) {
   }
   for (const f of G.fx) {
     if (f.k === 'z') zigzag(f.x, f.y, f.X, f.Y, 5, f.l / f.m);
+    if (f.k === 'p') drawPalm(f);
     if (f.k === 'l') { zigzag(f.x + 26, -20, f.x, f.y, 11, f.l / f.m); oval(f.x, f.y, 44 * f.l / f.m, 16 * f.l / f.m, Y); }
   }
   for (let i = 0; i < told('laser'); i++) {
@@ -80,6 +81,18 @@ export function drawFront(G, t) {
     X.lineCap = 'round';
     for (const [color, width] of [['rgba(126,217,87,.45)', 15], [W, 5]]) { X.strokeStyle = color; X.lineWidth = width; X.beginPath(); X.moveTo(x, y); X.lineTo(x2, y2); X.stroke(); }
   }
+}
+
+/** 降龙十八掌：一个巴掌往前推，后头拖着一条龙 */
+function drawPalm(f) {
+  const q = 1 - f.l / f.m, far = f.r * (1 - (1 - q) * (1 - q));
+  X.save(); X.translate(f.x, f.y - 6); X.rotate(f.a); X.globalAlpha = clamp((1 - q) * 2.5, 0, 1); X.lineCap = X.lineJoin = 'round';
+  X.beginPath(); for (let i = 0; i <= 10; i++) X.lineTo(far * i / 10, Math.sin(i * 1.3 - q * 9) * 12 * i / 10);
+  X.strokeStyle = K; X.lineWidth = 24; X.stroke(); X.strokeStyle = '#4fb36b'; X.lineWidth = 17; X.stroke();
+  X.strokeStyle = Y; X.lineWidth = 3; X.setLineDash([3, 11]); X.stroke(); X.setLineDash([]);
+  X.translate(far, 0); X.lineWidth = 4; X.strokeStyle = K;
+  for (const y of [-15, -5, 5, 15]) oval(17 - Math.abs(y) * .3, y, 15, 5.5, Y, K);
+  oval(0, 0, 17, 21, Y, K); X.restore();
 }
 
 function zigzag(x, y, x2, y2, width, alpha) {
@@ -92,7 +105,7 @@ function zigzag(x, y, x2, y2, width, alpha) {
 }
 
 /* ---------- 对手身上 ---------- */
-const TOP = { wolf: [18, -14, 1], goose: [13, -30, .85], moon: [0, -16, 1.15], bug: [7, -2, .7] }; // 头在哪、画多大
+const TOP = { wolf: [18, -14, 1], tiger: [23, -13, 1.05], goose: [13, -30, .85], moon: [0, -16, 1.15], bug: [7, -2, .7] }; // 头在哪、画多大
 /** 成精的妖气，画在身子后面 */
 export function drawAura(e) {
   if (!told('demon') || e.boss) return;
@@ -122,6 +135,8 @@ export function drawGear(G, t) {
   X.save(); X.translate(G.hero.x, G.hero.y - G.hero.z);
   if (G.iron > 0) { X.lineWidth = 3.5; shape('M-13 -5 L13 -5 L14 17 L-14 17Z', STEEL, K); X.fillStyle = K; for (const [x, y] of [[-9, 0], [9, 0], [-9, 12], [9, 12]]) dot(x, y, 1.8); }
   if (told('laser')) { X.lineWidth = 3; oval(0, 5, 7, 7, GREEN, K); }
+  if (told('manual')) { X.lineWidth = 3; shape('M-25 8 L-11 5 L-9 20 L-23 23Z', '#3f7fb5', K); X.fillStyle = W; X.fillRect(-20, 10, 6, 6); } // 怀里别着秘籍
+  if (G.lives > 0) { X.lineWidth = 7; X.strokeStyle = K; X.beginPath(); X.ellipse(0, -54, 13, 4, 0, 0, TAU); X.stroke(); X.strokeStyle = Y; X.lineWidth = 3; X.stroke(); } // 头上一个圈
   if (told('bolt')) { // 身上冒电
     X.strokeStyle = Y; X.lineWidth = 3; X.beginPath();
     for (let i = 0; i < 4; i++) {

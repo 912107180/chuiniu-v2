@@ -1,4 +1,4 @@
-// 四种打法画在台上的样子
+// 五种打法画在台上的样子
 import { hypot } from '../core/util.js';
 import { level, on } from '../core/sentence.js';
 import { TUNE, roarBest, roarReach } from '../play/methods.js';
@@ -47,7 +47,33 @@ export const drawMethod = {
     text('你听我说', G.ptr.x, G.ptr.y - (level('talk') === 0 ? 98 : 62), 20);
     for (const e of G.foes) if (e.deaf) text('不听不听', e.x, e.y - 34, 16);
   },
+  belt(G, t, ink) {
+    const h = G.hero, p = G.trail;
+    if (p.length) {
+      const [x, y] = p[0], end = p.at(-1), left = G.ink / TUNE.belt.reach();
+      rope(p, 1); line(h.x + 22, h.y + 4, ...end, K, 9); line(h.x + 22, h.y + 4, ...end, BROWN, 5);
+      X.strokeStyle = ink; X.lineWidth = 4; X.setLineDash([7, 6]); X.lineDashOffset = -t * 40; ring(x, y, TUNE.belt.close); X.setLineDash([]);
+      if (left < .55) text('合上！', x, y - 40, 20);
+    } else { X.save(); X.translate(h.x, h.y); beltLoop(t); X.restore(); }
+    for (const f of G.fx) if (f.k === 'b') { const q = f.l / f.m; rope(f.p.map(([x, y]) => [f.x + (x - f.x) * q, f.y + (y - f.y) * q]), Math.min(1, q * 2), true); }
+  },
 };
+
+const BROWN = '#a5642f';
+/** 画出去的腰带，round 首尾相连 */
+function rope(points, alpha, round) {
+  if (points.length < 2) return;
+  X.globalAlpha = alpha; X.lineCap = X.lineJoin = 'round';
+  X.beginPath(); points.forEach((q, i) => (i ? X.lineTo(...q) : X.moveTo(...q))); if (round) X.closePath();
+  X.strokeStyle = K; X.lineWidth = 11; X.stroke(); X.strokeStyle = BROWN; X.lineWidth = 6; X.stroke();
+  X.globalAlpha = 1;
+}
+/** 没画圈时，腰带在手里甩着，原点在主角身上 */
+export function beltLoop(t) {
+  const pts = Array.from({ length: 13 }, (_, i) => [24 + Math.sin(i / 12 * Math.PI * 2) * 17, -34 - Math.cos(i / 12 * Math.PI * 2) * 7 + Math.sin(t * 9 + i) * 2]);
+  X.lineCap = 'round'; line(22, 6, 24, -26, K, 9); line(22, 6, 24, -26, BROWN, 5); rope(pts, 1, true);
+  X.lineWidth = 3; oval(24, -26, 5, 5, Y, K);
+}
 /** 扫帚要不要握在左边 */
 export const broomLeft = G => G.ptr.d && G.aim && G.ptr.x < G.hero.x - 6;
 

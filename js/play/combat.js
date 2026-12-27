@@ -2,17 +2,18 @@
 import { calm, hypot, rand } from '../core/util.js';
 import { COMBOS } from '../data/words.js';
 import { game } from '../core/state.js';
-import { level, raided, told } from '../core/sentence.js';
+import { level, method, raided, told } from '../core/sentence.js';
 import { save } from '../core/store.js';
 import { clap, muted, pop, tone } from '../core/audio.js';
 import { emit } from '../core/bus.js';
 import { makeFoe } from './foes.js';
+import { snapBelt } from './methods.js';
 import { end } from './round.js';
 
-/** 台上飘一行字，big 为大字 */
+/** 台上飘一行字，big 为 1 是大字，2 是绝活的名字 */
 export const shout = (s, x, y, big) => {
   const G = game.round;
-  if (G.texts.length < 14) G.texts.push({ s, x, y, l: big ? 1.3 : .75, b: big });
+  if (G.texts.length < 14) G.texts.push({ s, x, y, l: big === 2 ? 1.8 : big ? 1.3 : .75, b: big });
 };
 
 /** 被说服的客气地离场 */
@@ -30,7 +31,8 @@ export function kill(e, dx, dy, { bowl = 0, flat = false } = {}) {
 export function dismiss(e) {
   const G = game.round;
   e.dead = 1; G.out++; chain(G); pop(Math.min(G.combo, 24) * 26);
-  if (e.raid) { G.slow = .8; G.freeze = .12; G.cheer = 1.6; shout((raided()?.who ?? '踢馆的') + '服了！', G.hero.x, G.hero.y - 98, 1); clap(); }
+  if (G.show) G.show.got++;
+  if (e.raid) beatRaid(G);
   if (told('power')) shockwave(e);
   const maxGen = level('split') === 2 ? 2 : level('split') === 1 ? 1 : 0;
   if (e.gen < maxGen && !e.boss) for (const s of [-1, 1]) {
@@ -39,6 +41,15 @@ export function dismiss(e) {
     G.foes.push(c); G.total++;
   }
   emit('hud');
+}
+
+/** 踢馆的点名要看的领头放倒了 */
+function beatRaid(G) {
+  const f = raided();
+  if (f) f.won = true;
+  game.st.raidWin++; save('st', game.st);
+  G.slow = .8; G.freeze = .12; G.cheer = 1.6; clap();
+  shout((f?.who ?? '踢馆的') + '服了！', G.hero.x, G.hero.y - 98, 1);
 }
 
 /** 连着打发，断了就从头数 */
@@ -87,6 +98,8 @@ function shockwave(e) {
 export function hurt(why) {
   const G = game.round;
   if (G.inv > 0) return;
+  if (G.show) G.show.hit = true;
+  if (method() === 'belt' && G.trail.length && level('belt') !== 0) snapBelt(G, '腰带断了！');
   if (G.iron <= 0) return loseFace(why);
   G.iron--; G.inv = 1;
   shout('当！没事', G.hero.x, G.hero.y - 60, 1); tone(1100, .4, .16, 'square', 900);
@@ -100,9 +113,19 @@ export function loseFace(why) {
   tone(220, .35, .18, 'sawtooth', 70);
   try { muted || navigator.vibrate?.(80); } catch { /* 不支持震动 */ }
   emit('hud');
-  if (G.face <= 0) return end(false);
+  if (G.face <= 0 && G.lives > 0) return comeBack(G);
+  if (G.face <= 0) return end(false, why + '，面子丢光');
   if (!st.tip || (G.face === 1 && st.n < 4)) {
     st.tip = 1; save('st', st);
     G.hint = 2.8; emit('hint', '撑不住？点最上面的词改口');
   }
+}
+
+/** 说过自己死过一回：面子丢光了还能站起来一次 */
+function comeBack(G) {
+  G.lives--; G.face = 1; G.inv = 2; G.freeze = .3; G.cheer = 1;
+  for (const e of G.foes) { const dx = e.x - G.hero.x, dy = e.y - G.hero.y, d = hypot(dx, dy) || 1; e.kx = dx / d * 520; e.ky = dy / d * 520; e.st = 0; }
+  shout('又活过来了！', G.hero.x, G.hero.y - 98, 1);
+  [262, 392, 523].forEach((n, i) => tone(n, .35, .14, 'triangle', 0, 0, i * .1));
+  emit('hud');
 }

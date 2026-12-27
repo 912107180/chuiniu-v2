@@ -1,7 +1,7 @@
 // 手指和鼠标，换算成戏台坐标再交给玩法
 import { game } from './core/state.js';
-import { down, move, up } from './play/round.js';
-import { reply } from './play/heckle.js';
+import { $ } from './core/util.js';
+import { down, move, paused, up } from './play/round.js';
 import { canvas } from './render/canvas.js';
 import { tilt, zoom } from './render/draw.js';
 
@@ -28,8 +28,8 @@ for (const name of ['pointerup', 'pointercancel']) canvas.addEventListener(name,
   finger = null;
   if (game.mode === 'play') up();
 });
+/* 停下来说话时，按数字键选第几句 */
 addEventListener('keydown', e => {
-  if (!game.round?.ask) return;
-  if ('123'.includes(e.key)) reply(e.key - 1);
-  if (e.key === '4') reply(-1);
+  if (game.mode !== 'play' || !paused(game.round) || e.repeat || !(e.key >= '1' && e.key <= '9')) return;
+  $('pan').querySelectorAll('button')[e.key - 1]?.click();
 });

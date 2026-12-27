@@ -1,4 +1,4 @@
-// 四种打法。每种可以有：
+// 五种打法。每种可以有：
 //   down 按下、move 划动、up 松手、step 每一帧
 //   sway 改变单个对手这一帧怎么走
 //   talkTo 说服单个对手
@@ -58,6 +58,17 @@ export const TUNE = {
     tooClose: () => 48,                      // 离主角多近就听不进去了
     spread: 2,                               // 讲服的能去劝几个，最多传几层
     help: { time: .8, stay: 2.2, walk: 140, max: 24 }, // 帮忙劝：劝一个几秒、最多留几秒、走多快、同时几个
+  },
+  belt: {
+    reach: () => by('belt', 620, 620, 470) * big(), // 腰带有多长
+    time: () => by('belt', 3, 2.6, 1.6),     // 几秒内要画完
+    loop: 120,                               // 至少画多长才算一圈
+    close: 34,                               // 离起点多近算合上；松手时放宽到两倍
+    power: 3,
+    rest: () => (on('one') ? .6 : .25),
+    safe: .7,                                // 甩出去后几秒碰不着
+    clear: 110,                              // 甩出去时，多近的会被震开
+    snap: .5,                                // 断了要愣几秒
   },
 };
 
@@ -324,5 +335,67 @@ const talk = {
   },
 };
 
-export const METHODS = { broom, roar, butt, talk };
+/** 点 (x, y) 在不在圈里 */
+function inside(loop, x, y) {
+  let yes = false;
+  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+    const [ax, ay] = loop[i], [bx, by] = loop[j];
+    if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) yes = !yes;
+  }
+  return yes;
+}
+
+/** 腰带断了、散了：愣一下，得重新画 */
+export function snapBelt(G, why) {
+  G.trail = []; G.ptr.d = 0; G.stun = Math.max(G.stun, TUNE.belt.snap);
+  shout(why, G.hero.x, G.hero.y - 98, 1); tone(500, .15, .14, 'square', 200);
+}
+
+/** 首尾合上：圈里的捆成一串，全甩出去 */
+function tighten(G) {
+  const T = TUNE.belt, h = G.hero, p = G.trail, cx = p.reduce((s, q) => s + q[0], 0) / p.length, cy = p.reduce((s, q) => s + q[1], 0) / p.length;
+  G.trail = []; G.ptr.d = 0; G.cd = T.rest(); h.safe = T.safe;
+  G.fx.push({ k: 'b', p, x: cx, y: cy, l: .35, m: .35 });
+  let n = 0, caught = 0;
+  for (const e of [...G.foes]) {
+    if (e.dead) continue;
+    if (inside(p, e.x, e.y) || p.some(q => hypot(e.x - q[0], e.y - q[1]) < e.r * .8)) { caught++; n += hit(e, cx - h.x + (e.x - cx) * .3, cy - h.y + (e.y - cy) * .3, T.power); if (!e.dead) e.stn = Math.max(e.stn, .8); }
+    else if (hypot(e.x - h.x, e.y - h.y) < T.clear) pushAway(e, h, 420);
+  }
+  hiss(.2, .25, 1800); tone(240, .2, .16, 'square', 520);
+  shout(caught ? `捆了${caught}个！` : '捆了个空', cx, cy, 1);
+  if (!calm && caught) G.shake = Math.max(G.shake, 4);
+  applaud(n);
+}
+
+const start = (G, x, y) => { G.trail = [[x, y]]; G.ink = TUNE.belt.reach(); G.stroke = 0; };
+/** 画出去的够一圈了，而且回到了起点附近 */
+const closed = (G, near) => {
+  const [x, y] = G.trail.at(-1), [x0, y0] = G.trail[0];
+  return TUNE.belt.reach() - G.ink > TUNE.belt.loop && hypot(x - x0, y - y0) < near;
+};
+const belt = {
+  down(G, x, y) { if (ready()) start(G, x, y); },
+  move(G, x, y) {
+    if (!G.trail.length) { if (ready()) start(G, x, y); return; } // 歇手时就按住了，歇完接着画
+    const [ox, oy] = G.trail.at(-1), l = hypot(x - ox, y - oy);
+    if (l < 3) return;
+    G.ink -= l; G.trail.push([x, y]);
+    if (closed(G, TUNE.belt.close)) tighten(G);
+    else if (G.ink <= 0) snapBelt(G, '腰带不够长');
+  },
+  up(G) {
+    if (G.trail.length && closed(G, TUNE.belt.close * 2)) tighten(G);
+    G.trail = [];
+  },
+  step(G, dt) {
+    if (!G.trail.length) return;
+    G.stroke += dt;
+    if (G.stroke > TUNE.belt.time()) snapBelt(G, '画慢了，散了');
+  },
+};
+
+export const METHODS = { broom, roar, butt, talk, belt };
 export const current = () => METHODS[method()];
+/** 台上要停下来听人说话了，手里的招式先放下 */
+export function handsOff(G) { G.ptr.d = 0; G.charge = 0; G.trail = []; G.ink = 0; G.queued = null; }

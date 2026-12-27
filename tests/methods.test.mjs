@@ -162,3 +162,25 @@ test('讲道理：冲到跟前就不听了，按着自己没用', () => {
   down(h.x, h.y); run(1.5);
   assert.ok(!e.dead && e.deaf);
 });
+
+/** 以 (x, y) 为心画圈，part 画几成 */
+const loop = (x, y, r = 50, part = 1) => { down(x + r, y); for (let i = 1; i <= 24 * part; i++) move(x + Math.cos(i / 24 * Math.PI * 2) * r, y + Math.sin(i / 24 * Math.PI * 2) * r); };
+test('裤腰带：首尾合上，圈里的全甩出去，圈外的没事', () => {
+  const G = stage({ st: 'drunk', me: 'belt', fo: 'goose' }), into = [put(G, 100, 200), put(G, 120, 210)], out = put(G, 100, 330);
+  loop(100, 200);
+  assert.ok(into.every(e => e.dead) && !out.dead); assert.equal(G.trail.length, 0); assert.ok(G.hero.safe > 0);
+});
+test('裤腰带：没画完就松手不算；画慢了会散；圈太大腰带不够长', () => {
+  let G = stage({ st: 'drunk', me: 'belt' }), e = put(G, 100, 200);
+  loop(100, 200, 50, .5); up(); assert.ok(!e.dead); assert.equal(G.trail.length, 0);
+  loop(100, 200, 50, .5); run(3); assert.ok(!e.dead && G.trail.length === 0);
+  G = stage({ st: 'drunk', me: 'belt' }); e = put(G, 200, 200);
+  loop(200, 200, 110); assert.ok(!e.dead && G.stun > 0);
+});
+test('裤腰带：画到一半被碰到就断；改口成绳子就不断', () => {
+  for (const l of [1, 0]) {
+    const G = stage({ st: 'drunk', me: 'belt' }); game.words.find(w => w.id === 'belt').l = l;
+    loop(100, 200, 50, .5); put(G, G.hero.x, G.hero.y); run(.05);
+    assert.equal(G.trail.length > 0, l === 0);
+  }
+});

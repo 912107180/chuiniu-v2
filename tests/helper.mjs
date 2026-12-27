@@ -8,14 +8,16 @@ import { makeFoe } from '../js/play/foes.js';
 export { game, down, move, stepFx, up };
 const START = { st: 'one', me: 'broom', nu: 'three', fo: 'bug' };
 
-/** 开一局，清空台上的人，由测试自己摆。hold 留几个候场的，免得一打完就散场；facts 已经补过的话，写变化的名字 */
-export function stage(words = {}, { hold = 1, facts = [] } = {}) {
+/** 开一局，清空台上的人，由测试自己摆。hold 留几个候场的，免得一打完就散场；facts 已经补过的话，写变化的名字；
+ stories 听过哪些故事。不会自己冒出小插曲 */
+export function stage(words = {}, { hold = 1, facts = [], stories = ['tiger', 'moon'] } = {}) {
+  game.stories = [...stories]; game.base = 1;
   game.words = Object.values({ ...START, ...words }).map(id => ({ id, l: 1 }));
   for (const w of game.words) if (!WORDS[w.id]) throw new Error('没有这个词：' + w.id);
   game.facts = facts.map(k => ({ k, t: k, d: FACTS[k].d, tier: 0 }));
   begin();
   const G = game.round;
-  G.queue = Array(hold).fill(0); G.total = hold; G.spawnIn = 1e9; G.asks = 9; G.boss = 0;
+  G.queue = Array(hold).fill(0); G.total = hold; G.spawnIn = 1e9; G.asks = 9; G.boss = 0; G.eventIn = 1e9;
   return G;
 }
 /** 在 (x, y) 摆一个原地不动的对手 */

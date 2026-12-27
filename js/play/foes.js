@@ -7,7 +7,7 @@ import { tone } from '../core/audio.js';
 import { emit } from '../core/bus.js';
 import { shout } from './combat.js';
 
-const RADIUS = { wolf: 17, goose: 16, moon: 21, bug: 9 };
+const RADIUS = { wolf: 17, tiger: 18, goose: 16, moon: 21, bug: 9 };
 /** 候场队列里的三种：普通的、领头的、踢馆的点名要看的领头 */
 export const PLAIN = 0, KING = 1, RAIDER = 2;
 
@@ -32,7 +32,7 @@ export function makeFoe(boss, x, y, o = {}) {
   return {
     k, x, y, z, r: RADIUS[k] * z, hp, m: hp, boss, raid: boss === RAIDER, gen: o.gen || 0, stn: o.stn || 0,
     arm, z0: z, r0: RADIUS[k] * z, // 披着铁甲；成精变大之前的大小
-    slip: 0, lift: 0, lz: 0,       // 摔倒还剩几秒、被飞船照得飘多高、几秒之后才能再被光扫到
+    slip: 0, lift: 0, lz: 0, cl: 0, // 摔倒还剩几秒、被飞船照得飘多高、几秒之后才能再被光扫到、再被分身碰到
     t: 0, ph: rand(0, TAU),   // 活了多久、晃动相位
     st: 0, an: 0,             // 狼的扑击阶段、鹅有没有生气
     kx: 0, ky: 0,             // 被打退的速度
@@ -80,10 +80,10 @@ export function spawn() {
   G.spawnIn = (G.total <= 3 ? 1.9 : G.total <= 30 ? 1.12 : .3) * group;
 }
 
-/** 狼王、太阳、舰队领头的：说到了才来，一局只来一个，排在第 at 个 */
+/** 狼王、虎王、太阳、舰队领头的：说到了才来，一拨只来一个，排在第 at 个 */
 export function callKing(at = 0) {
   const G = game.round, k = foeKind();
-  if (G.boss || !(told('fleet') || (level(k) === 2 && (k === 'wolf' || k === 'moon')))) return;
+  if (G.boss || !(told('fleet') || (level(k) === 2 && ['wolf', 'tiger', 'moon'].includes(k)))) return;
   G.boss = 1; G.queue.splice(at, 0, KING); G.total++;
 }
 /** 踢馆的点名要看领头的：候场或台上已经有大块头，就是它；没有就新来一个，排在第 at 个 */
@@ -116,6 +116,20 @@ const STEER = {
       if (e.w <= 0) e.st = 0;
     }
     return { v, sx, sy };
+  },
+  /** 比狼蹲得久、扑得远，扑完趴下喘一会儿，那时候最好打 */
+  tiger(e, ux, uy, d, dt) {
+    if (level('tiger') === 0) return { v: 42, sx: 0, sy: 0 }; // 大猫不扑人
+    if (e.boss) return { v: 48, sx: 0, sy: 0 };
+    if (e.st === 0 && d < 165) { e.st = 1; e.w = .9; }
+    if (e.st === 0) return { v: 56, sx: 0, sy: 0 };
+    e.w -= dt;
+    if (e.st === 1) {
+      if (e.w <= 0) { e.st = 2; e.w = .6; e.lx = ux; e.ly = uy; tone(150, .3, .12, 'sawtooth', 90); }
+      return { v: 0, sx: 0, sy: 0 };
+    }
+    if (e.w <= 0) { e.st = 0; e.stn = .9; }
+    return { v: 0, sx: e.lx * 330, sy: e.ly * 330 };
   },
   goose(e, ux, uy) {
     let v = (level('goose') === 0 ? 40 : 54) * (e.an ? 1.65 : 1);

@@ -9,6 +9,7 @@ import { K, RD, W, X, Y, oval, ring, text } from './canvas.js';
 import { drawBowlBody, drawCow, drawFoe, drawGranny, drawHero } from './actors.js';
 import { drawCurtain, drawScene } from './scene.js';
 import { broomLeft, drawMethod } from './methods.js';
+import { clones } from '../play/facts.js';
 import { drawFront, drawGear } from './facts.js';
 import { cowSize, drawTavern } from './tavern.js';
 
@@ -46,20 +47,22 @@ function drawPlay(t) {
   }
   if (G.sore > 0) text('屁股裂了', G.hero.x, G.hero.y + 60, 18);
   else if (itching()) text('挠背中', G.hero.x, G.hero.y - 62, 24);
+  else if (method() === 'belt' && G.cd > 0) text('提裤子', G.hero.x, G.hero.y - 62, 18);
   else if (on('one') && G.cd > 0) text('歇手', G.hero.x, G.hero.y - 62, 18);
   X.restore();
 
   drawTexts(G, w, h);
+  if (G.show) text(`${G.show.need ? `${Math.min(G.show.got, G.show.need)}/${G.show.need}` : '别被碰到'}　还有 ${Math.ceil(G.show.l)} 秒`, w / 2, h * .17, 22);
   if (G.combo >= 5) { // 刚涨的那一下字大一点
     X.globalAlpha = clamp(G.comboLeft * 2.5, 0, 1);
     text(G.combo + ' 连', w / 2, h * .24, 26 + Math.min(G.combo, 40) * .6 + clamp(G.comboLeft - .95, 0, .15) * 60);
     X.globalAlpha = 1;
   }
   drawCurtain(t);
-  if (G.ask) {
-    const raid = G.ask.tier === RAID;
+  const stop = G.ask ? (G.ask.tier === RAID ? '踢馆！' : G.ask.clash ? '等等！' : '慢着！') : G.event ? '那天又出事了' : G.more ? '后来呢？' : '';
+  if (stop) {
     X.fillStyle = 'rgba(20,18,26,.35)'; X.fillRect(0, 0, w, h);
-    text(raid ? '踢馆！' : '慢着！', w / 2, h * .5, raid ? 60 : 44);
+    text(stop, w / 2, h * .5, G.ask?.tier === RAID ? 60 : 44);
   }
 }
 
@@ -108,6 +111,7 @@ function drawPerformer(G, t, dark, talking) {
   drawHero(p.x, p.y, p.z, look);
   drawGear(G, t);
   X.restore();
+  for (const [x, y] of clones()) drawHero(x, y, 0, { ...look, s: .7, a: .85 });
 }
 
 /** 按远近顺序画对手和奶奶，主角最后画，被围住也看得见自己 */
@@ -146,7 +150,8 @@ function drawTexts(G, w, h) {
   for (const q of G.texts) {
     const a = tilt(), z = zoom(), dx = (q.x - w / 2) * z, dy = (q.y - h / 2) * z;
     X.globalAlpha = Math.min(1, q.l * 3);
-    text(q.s, clamp(dx * Math.cos(a) - dy * Math.sin(a) + w / 2, 50, w - 50), dx * Math.sin(a) + dy * Math.cos(a) + h / 2, q.b ? 30 : 18);
+    const size = q.b === 2 ? 46 : q.b ? 30 : 18, side = Math.min(w / 2, Math.max(50, q.s.length * size / 2 + 20)); // 长的往中间挪，不出边
+    text(q.s, clamp(dx * Math.cos(a) - dy * Math.sin(a) + w / 2, side, w - side), Math.max(size + 24, dx * Math.sin(a) + dy * Math.cos(a) + h / 2), size);
   }
   X.globalAlpha = 1;
 }
