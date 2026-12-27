@@ -96,37 +96,42 @@ test('扫帚：收笔时震开落脚处的对手，而且一小会儿碰不着',
   assert.ok(!e.dead && e.ky > 0 && G.hero.safe > 0);
 });
 
-test('一声吼：憋气不影响对手，照样逼近', () => {
-  const walk = hold => {
-    const G = stage({ st: 'one', me: 'roar', fo: 'goose' }), e = put(G, G.hero.x - 160, G.hero.y, { stn: 0 }), x = e.x;
-    if (hold) down(10, 10);
-    run(.9);
+test('一声吼：憋气时把远处的吸过来，到跟前就慢下来', () => {
+  const walk = (away, hold) => {
+    const G = stage({ st: 'one', me: 'roar', fo: 'goose' }), h = G.hero, e = put(G, h.x - away, h.y, { stn: 0 }), x = e.x;
+    if (hold) down(h.x, h.y);
+    run(.8);
     return e.x - x;
   };
-  assert.equal(walk(true), walk(false));
+  assert.ok(walk(180, true) > walk(180, false), '远的吸过来更快');
+  assert.ok(walk(75, true) < walk(75, false), '近的走不动');
 });
 
-test('一声吼：圈里没倒的震飞，圈外的没事；没憋够不震', () => {
+test('一声吼：憋气时人朝手指走', () => {
+  const G = stage({ st: 'drunk', me: 'roar' }), x = G.hero.x;
+  down(x + 120, G.hero.y); run(.8);
+  assert.ok(G.hero.x > x + 50);
+});
+
+test('一声吼：憋得越久越疼，“就现在”松手范围更大；没憋够不震飞', () => {
   const shoutAt = secs => {
     const G = stage({ st: 'drunk', me: 'roar', fo: 'goose' }), h = G.hero;
-    const near = put(G, h.x - 60, h.y, { hp: 9, m: 9 }), far = put(G, h.x, h.y - 230, { hp: 9, m: 9 });
-    down(10, 10); run(secs); up();
+    const near = put(G, h.x - 60, h.y, { hp: 9, m: 9 }), far = put(G, h.x, h.y - 270, { hp: 9, m: 9 });
+    down(h.x, h.y); run(secs); up();
     return { near, far };
   };
-  const loud = shoutAt(1), weak = shoutAt(.4);
-  assert.ok(loud.near.kx < -500 && loud.near.hp === 7); assert.equal(loud.far.hp, 9);
-  assert.ok(Math.abs(weak.near.kx) <= 211 && weak.near.hp === 8);
+  const weak = shoutAt(.4), loud = shoutAt(.95), best = shoutAt(1.25);
+  assert.deepEqual([weak, loud, best].map(r => r.near.hp), [8, 7, 6]);
+  assert.deepEqual([loud, best].map(r => r.far.hp), [9, 6]);
+  assert.ok(Math.abs(weak.near.kx) <= 211 && loud.near.kx < -500);
 });
 
-test('一声吼：破音不发愣，贴身的退一步，下一声变小，再下一声恢复', () => {
-  const G = stage({ st: 'drunk', me: 'roar', fo: 'goose' }), h = G.hero, e = put(G, h.x - 60, h.y);
-  down(10, 10); run(1.75);
-  assert.ok(G.hoarse && G.stun <= 0 && e.hp === 2 && e.x < h.x - 60);
-  run(.3); down(10, 10); run(1);
-  const far = put(G, h.x - 180, h.y, { hp: 9 }); up();
-  assert.equal(far.hp, 9, '哑着嗓子吼不到这么远'); assert.ok(!G.hoarse);
-  run(.3); down(10, 10); run(1); up();
-  assert.equal(far.hp, 7);
+test('一声吼：憋过头漏气，圈小、愣一下，得松手重按', () => {
+  const G = stage({ st: 'drunk', me: 'roar', fo: 'goose' }), h = G.hero;
+  const near = put(G, h.x - 60, h.y, { hp: 9, m: 9 }), far = put(G, h.x, h.y - 230, { hp: 9, m: 9 });
+  down(h.x, h.y); run(1.45);
+  assert.deepEqual([near.hp, far.hp], [8, 9]); assert.ok(G.stun > 0 && G.charge === 0);
+  run(1); assert.equal(G.charge, 0, '没重按就不该又憋上');
 });
 
 test('讲道理：按住讲到服，服了就走，不会再管别人', () => {

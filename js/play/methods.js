@@ -1,5 +1,6 @@
 // 四种打法。每种可以有：
 //   down 按下、move 划动、up 松手、step 每一帧
+//   sway 改变单个对手这一帧怎么走（冲着奶奶去的不算）
 //   talkTo 说服单个对手
 import { calm, clamp, hypot, pick } from '../core/util.js';
 import { game } from '../core/state.js';
@@ -26,14 +27,18 @@ export const TUNE = {
     bowl: 2,                                 // 扫飞的能撞倒几个，最多传几层
   },
   roar: {
-    full: () => by('roar', .7, .95, 1.6),    // 憋满要几秒
-    crack: .7,                               // 憋满后再过几秒破音
+    full: () => by('roar', .6, .85, 1.45),   // 憋满要几秒
+    best: .27,                               // 憋满后再过几秒，松手就是满堂吼
+    leak: .55,                               // 憋满后再过几秒漏气
     reach: () => by('roar', 260, 200, 200),
-    rest: () => (on('one') ? .4 : .15),
-    loud: .75,                               // 憋到几成算吼得响：伤害翻倍，没倒的也震飞
+    bestReach: 1.35, leakReach: .6,          // 满堂吼、漏气时，圈变成几倍
+    rest: () => (on('one') ? .75 : .2),
+    safe: () => (on('one') ? .85 : .6),      // 吼完几秒碰不着，满堂吼再多 .3 秒
+    leakStun: .35,
+    loud: .75,                               // 憋到几成算吼得响：2 点伤害，没倒的也震飞
     blast: 560,                              // 震飞的力道（约五分之一这个数）
-    hoarse: .55,                             // 嗓子哑了，下一声的圈只剩几成
-    squeak: 150,                             // 破音时，多近的会被吓退一步
+    pull: 85, pullFrom: 280,                 // 憋气时吸多快、从多远吸
+    walk: 90,                                // 憋气时人朝手指走多快
   },
   butt: {
     air: () => by('butt', .29, .29, .5),     // 滞空几秒
@@ -53,7 +58,9 @@ export const TUNE = {
 /** 嘴硬“这只手还老去挠背”：每 6 秒里有一阵不听使唤 */
 export const itching = () => level('one') === 2 && game.round.t % 6 > 4.7;
 export const ready = () => game.round.cd <= 0 && game.round.stun <= 0 && !itching();
-export const roarReach = () => TUNE.roar.reach() * (game.round.hoarse ? TUNE.roar.hoarse : 1) * clamp(game.round.charge / TUNE.roar.full(), .25, 1);
+/** 现在松手就是满堂吼 */
+export const roarBest = () => game.round.charge > TUNE.roar.full() + TUNE.roar.best;
+export const roarReach = () => TUNE.roar.reach() * (roarBest() ? TUNE.roar.bestReach : clamp(game.round.charge / TUNE.roar.full(), .25, 1));
 
 function sweepEnd() {
   const G = game.round, T = TUNE.broom;
@@ -152,39 +159,49 @@ function pushAway(e, h, force) {
   e.kx = dx / d * f; e.ky = dy / d * f; e.st = 0;
 }
 
-/** 憋过头：破音了。不伤人，只把贴身的吓退一步；嗓子哑了，下一声会变小 */
-function crack(G) {
-  const h = G.hero;
-  G.charge = 0; G.ptr.d = 0; G.hoarse = 1; G.cd = .3;
-  for (const e of G.foes) if (hypot(e.x - h.x, e.y - h.y) < TUNE.roar.squeak + e.r) pushAway(e, h, 420);
-  G.fx.push({ k: 'r', x: h.x, y: h.y, r: TUNE.roar.squeak, l: .3, m: .3 });
-  shout('咳咳，破音了', h.x, h.y - 64, 1); tone(700, .3, .12, 'square', 300);
+/** 吼出去，圈里的都挨一下。leak：憋过头漏了气，圈小，自己还愣一下 */
+function letOut(G, leak) {
+  const T = TUNE.roar, h = G.hero, f = clamp(G.charge / T.full(), 0, 1);
+  const best = !leak && roarBest(), loud = !leak && f > T.loud, r = leak ? T.reach() * T.leakReach : roarReach();
+  G.charge = 0;
+  let n = 0;
+  for (const e of [...G.foes]) {
+    if (hypot(e.x - h.x, e.y - h.y) >= r + e.r * .6) continue;
+    n += hit(e, e.x - h.x, e.y - h.y, best ? 3 : loud ? 2 : 1);
+    if (loud && !e.dead) pushAway(e, h, T.blast);
+  }
+  if (loud) for (const q of G.flying) if (q.l === .9) { q.vx *= 1.6; q.vy *= 1.3; } // 这一嗓子刚震飞的，飞得更远
+  G.fx.push({ k: 'r', x: h.x, y: h.y, r, l: .4, m: .4 });
+  G.cd = T.rest(); h.safe = T.safe() + (best ? .3 : 0); G.shake = calm ? 0 : 3 + f * 5 + (best ? 5 : 0);
+  hiss(.4, .25 + .2 * f, 500); tone(170 - 60 * f, .45, .2, 'sawtooth', best ? 40 : 60);
+  if (best) {
+    shout('满堂吼！', h.x, h.y - 126, 1);
+    G.freeze = .07; if (n >= 4) G.slow = .35;
+  } else if (leak) {
+    G.stun = T.leakStun;
+    shout('咳咳，漏气了', h.x, h.y - 126, 1); tone(700, .3, .12, 'square', 300);
+  }
+  applaud(n);
 }
 
 const roar = {
   down(G) { if (ready()) G.charge = .001; },
-  /** 圈里的都挨一下，圈有多大就打多远。憋得够响，没倒的也震飞 */
-  up(G) {
-    if (G.charge <= 0) return;
-    const r = roarReach(), h = G.hero, f = G.charge / TUNE.roar.full(), loud = f > TUNE.roar.loud && !G.hoarse;
-    G.charge = 0; G.hoarse = 0;
-    let n = 0;
-    for (const e of [...G.foes]) {
-      if (hypot(e.x - h.x, e.y - h.y) >= r + e.r * .6) continue;
-      n += hit(e, e.x - h.x, e.y - h.y, loud ? 2 : 1);
-      if (loud && !e.dead) pushAway(e, h, TUNE.roar.blast);
-    }
-    if (loud) for (const q of G.flying) if (q.l === .9) { q.vx *= 1.6; q.vy *= 1.3; } // 这一嗓子刚震飞的，飞得更远
-    G.fx.push({ k: 'r', x: h.x, y: h.y, r, l: .4, m: .4 });
-    G.cd = TUNE.roar.rest(); G.shake = calm ? 0 : 3 + f * (loud ? 9 : 4);
-    hiss(.4, .25 + .2 * f, 500); tone(170 - 60 * f, .45, .2, 'sawtooth', 60);
-    applaud(n);
-  },
+  up(G) { if (G.charge > 0) letOut(G, false); },
   step(G, dt) {
     if (G.charge <= 0 && G.ptr.d && ready()) G.charge = .001; // 歇手时就按住了，歇完自动开始憋
     if (G.charge <= 0) return;
     G.charge += dt;
-    if (G.charge > TUNE.roar.full() + TUNE.roar.crack) crack(G);
+    const h = G.hero, dx = G.ptr.x - h.x, dy = G.ptr.y - h.y, d = hypot(dx, dy);
+    if (d > 20) { h.x += dx / d * TUNE.roar.walk * dt; h.y += dy / d * TUNE.roar.walk * dt; }
+    if (G.charge > TUNE.roar.full() + TUNE.roar.leak) { letOut(G, true); G.ptr.d = 0; } // 得松手重按，不会自己又憋上
+  },
+  /** 憋气时把附近的吸过来，它们自己走得很慢 */
+  sway(G, e, go, ux, uy, d) {
+    const T = TUNE.roar;
+    if (G.charge <= 0 || d >= T.pullFrom) return;
+    const f = Math.min(1, G.charge / T.full()) * (e.boss ? .4 : 1);
+    go.v *= .25; go.sx *= .25; go.sy *= .25;
+    if (d > e.r + 62) { go.sx += ux * T.pull * f; go.sy += uy * T.pull * f; }
   },
 };
 

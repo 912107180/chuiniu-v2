@@ -1,8 +1,8 @@
 // 四种打法画在台上的样子
 import { hypot } from '../core/util.js';
 import { level, on } from '../core/sentence.js';
-import { TUNE, roarReach } from '../play/methods.js';
-import { K, RD, W, X, Y, oval, ring, shape, text } from './canvas.js';
+import { TUNE, roarBest, roarReach } from '../play/methods.js';
+import { K, W, X, Y, oval, ring, shape, text } from './canvas.js';
 
 /** 扫帚划过的一道 */
 function streak(points, width, alpha, ink) {
@@ -22,13 +22,12 @@ export const drawMethod = {
     drawBroom(G, ink);
   },
   roar(G, t, ink) {
-    const h = G.hero;
-    if (G.hoarse) text('嗓子哑了', h.x, h.y + 60, 18);
     if (G.charge <= 0) return;
-    const over = (G.charge - TUNE.roar.full()) / TUNE.roar.crack; // 憋过头了多少，快破音时圈闪红
-    X.strokeStyle = over > 0 && Math.sin(t * (18 + over * 30)) > 0 ? RD : ink;
-    X.lineWidth = over > 0 ? 7 : 5; X.setLineDash([12, 9]); ring(h.x, h.y, roarReach()); X.setLineDash([]);
-    if (G.charge > TUNE.roar.full()) text('快吼！', h.x, h.y - 66, 26);
+    const h = G.hero, best = roarBest();
+    X.strokeStyle = best ? Y : ink; X.lineWidth = best ? 10 : 5;
+    X.setLineDash(best ? [] : [12, 9]); ring(h.x, h.y, roarReach()); X.setLineDash([]);
+    if (best) text('就现在！', h.x, h.y - 70, 34);
+    else if (G.charge > TUNE.roar.full()) text('再憋…', h.x, h.y - 66, 24);
   },
   butt(G, t, ink) {
     const h = G.hero, r = TUNE.butt.reach();

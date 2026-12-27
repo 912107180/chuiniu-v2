@@ -88,7 +88,7 @@ function drawPlay(t) {
   }
   if (G.sore > 0) text('屁股裂了', G.hero.x, G.hero.y + 60, 18);
   else if (itching()) text('挠背中', G.hero.x, G.hero.y - 62, 24);
-  else if (on('one') && G.cd > 0 && !G.hoarse) text('歇手', G.hero.x, G.hero.y - 62, 18);
+  else if (on('one') && G.cd > 0) text('歇手', G.hero.x, G.hero.y - 62, 18);
   X.restore();
 
   drawTexts(G, w, h);

@@ -33,7 +33,7 @@ export function begin() {
     ptr: { d: 0, x: 0, y: 0 },             // 手指
     ink: 0, trail: [], struck: null, swept: 0, queued: null, // 扫帚这一笔，和歇手时先记着的下一笔
     stroke: 0, aim: null,                  // 这一笔划了几秒、扫帚朝哪边
-    charge: 0, hoarse: 0,                  // 憋气几秒了、嗓子哑没哑
+    charge: 0,                             // 憋气几秒了
     combo: 0, comboLeft: 0, best: 0,       // 连着打发了几个、还剩几秒会断、这局最长多少
     freeze: 0,                             // 打中一片时，台上停住几秒
     fx: [], texts: [], cheer: 0, shake: 0, slow: 0, hint: 2.6,
@@ -111,7 +111,7 @@ export function step(dt) {
 
   if (!G.queue.length && !G.foes.length) return end(true);
   const k = G.out / G.total, marks = G.total <= 3 ? [.3] : G.total <= 30 ? [.28, .66] : [.2, .48, .76];
-  const busy = h.jump || G.trail.length > 1; // 一招使到一半不打断
+  const busy = h.jump || G.trail.length > 1 || G.charge > 0; // 一招使到一半不打断
   if (G.asked.size < marks.length && k >= marks[G.asked.size] && !busy) heckle();
 }
 
@@ -126,7 +126,7 @@ function stepFoes(G, dt, fdt, M) {
     const forGran = e.g && gran, T = forGran ? gran : h;
     let dx = T.x - e.x, dy = T.y - e.y, d = hypot(dx, dy) || 1;
     const ux = dx / d, uy = dy / d, go = steer(e, ux, uy, d, fdt);
-
+    if (!forGran) M.sway?.(G, e, go, ux, uy, d);
 
     if (M.talkTo?.(G, e, dt, fdt, go, talking)) {
       if (e.tk >= 1) { M.won(G, e); served++; continue; }
