@@ -1,5 +1,6 @@
 // 画布和最基本的画笔
 import { $, TAU } from '../core/util.js';
+import { emit } from '../core/bus.js';
 import { game } from '../core/state.js';
 
 export const canvas = $('c');
@@ -17,8 +18,9 @@ CanvasRenderingContext2D.prototype.roundRect ??= function (x, y, w, h, q) {
 /** 戏台大小跟着窗口变，逻辑面积固定，所以手机和电脑难度差不多 */
 new ResizeObserver(() => {
   const w = $('box').clientWidth, h = $('box').clientHeight, d = Math.min(2, devicePixelRatio || 1);
-  if (!w || !h) return;
-  canvas.width = w * d; canvas.height = h * d;
+  const cw = Math.round(w * d), ch = Math.round(h * d);
+  if (!w || !h || (canvas.width === cw && canvas.height === ch)) return;
+  canvas.width = cw; canvas.height = ch;
   const s = Math.sqrt(w * h / 176000), old = game.stage, G = game.round;
   game.stage = { w: w / s, h: h / s, s, d };
   if (G && game.mode === 'play') {
@@ -26,6 +28,7 @@ new ResizeObserver(() => {
     for (const e of [...G.foes, G.hero]) { e.x *= fx; e.y *= fy; }
     G.hero.jump = null; G.hero.go = null; G.hero.z = 0;
   }
+  emit('resize'); // 改尺寸会清空画布，马上补画，不然会闪一帧
 }).observe($('box'));
 
 /** 椭圆 */
@@ -35,8 +38,10 @@ export function oval(x, y, a, b, fill, stroke) {
   if (stroke) { X.strokeStyle = stroke; X.stroke(); }
 }
 /** SVG 路径，先描边后填色 */
+const paths = new Map();
 export function shape(path, fill, stroke) {
-  const p = new Path2D(path);
+  let p = paths.get(path);
+  if (!p) paths.set(path, p = new Path2D(path));
   if (stroke) { X.strokeStyle = stroke; X.stroke(p); }
   X.fillStyle = fill; X.fill(p);
 }

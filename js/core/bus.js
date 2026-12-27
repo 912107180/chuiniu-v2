@@ -2,7 +2,7 @@
 //   sentence        句子变了        hud           面子或剩余数变了
 //   begin           开演            hint(文字)    弹一句提示
 //   ask({id})       有人质问        answered      答完了
-//   end             收场
+//   end             收场            resize        戏台尺寸变了，要重画
 const listeners = {};
 export const listen = (name, fn) => (listeners[name] ??= []).push(fn);
 export const emit = (name, ...args) => listeners[name]?.forEach(fn => fn(...args));

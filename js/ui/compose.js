@@ -27,6 +27,7 @@ export function compose() {
     + `<div class="row"><button id="rnd">随便吹</button><button class="go" id="go" ${full ? '' : 'disabled'}>开讲</button></div>`
     + `<div class="row"><button id="tier">${tierLabel()}</button></div>`;
   p.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => choose(b.dataset.k, s); });
+  holdHeight(p.querySelector('.g'));
   $('rnd').onclick = () => {
     startAudio();
     game.words = SLOTS.map(([s]) => ({ id: pick(wordsFor(s)), l: 1 }));
@@ -34,6 +35,14 @@ export function compose() {
   };
   $('go').onclick = begin;
   $('tier').onclick = () => { game.tier = game.tier === TIERS.length - 1 ? -1 : game.tier + 1; $('tier').textContent = tierLabel(); };
+}
+
+/** 选项区固定成最高的那一格，换空时戏台不跟着跳 */
+let tallest = 0, width = 0;
+function holdHeight(g) {
+  if (width !== innerWidth) { width = innerWidth; tallest = 0; }
+  tallest = Math.max(tallest, g.offsetHeight);
+  g.style.minHeight = tallest + 'px'; g.style.alignContent = 'start';
 }
 
 function choose(id, s) {

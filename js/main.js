@@ -7,6 +7,8 @@ import { muted, startAudio, toggleMute } from './core/audio.js';
 import { begin, down, move, step, stepFx, up } from './play/round.js';
 import { change, reply } from './play/heckle.js';
 import { draw } from './render/draw.js';
+import { grow } from './render/tavern.js';
+import { listen } from './core/bus.js';
 import { compose, showCoins } from './ui/compose.js';
 import { tickHud } from './ui/play-hud.js';
 import './ui/result.js';
@@ -19,7 +21,7 @@ $('snd').onclick = () => { toggleMute(); showMute(); startAudio(); };
 let last = 0, clock = 0;
 function loop(now) {
   const dt = Math.min(.04, (now - last) / 1000 || 0);
-  last = now; clock += dt;
+  last = now; clock += dt; grow(dt);
   if (game.mode === 'play') {
     const G = game.round;
     if (G.ask) {                       // 被质问时台上停住
@@ -37,6 +39,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 document.addEventListener('visibilitychange', () => { last = 0; });
+listen('resize', () => draw(clock));
 
 showMute(); showCoins(); compose();
 requestAnimationFrame(loop);

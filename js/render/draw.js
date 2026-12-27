@@ -2,13 +2,14 @@
 import { TAU, calm, clamp, rand } from '../core/util.js';
 import { RAID } from '../data/words.js';
 import { game } from '../core/state.js';
-import { inSlot, level, method, mult, on } from '../core/sentence.js';
+import { level, method, on } from '../core/sentence.js';
 import { bowl, granny } from '../play/round.js';
-import { itching, roarReach, TUNE } from '../play/methods.js';
-import { K, RD, W, X, Y, oval, ring, shape, text } from './canvas.js';
-import { drawCow, drawFoe, drawGranny, drawHero } from './actors.js';
+import { itching, TUNE } from '../play/methods.js';
+import { K, RD, W, X, Y, oval, ring, text } from './canvas.js';
+import { drawBowlBody, drawCow, drawFoe, drawGranny, drawHero } from './actors.js';
 import { drawCurtain, drawScene } from './scene.js';
 import { broomLeft, drawMethod } from './methods.js';
+import { cowSize, drawTavern } from './tavern.js';
 
 /* ---------- 镜头：喝醉了会晃，倒立着会翻 ---------- */
 export const tilt = () => (game.mode !== 'play' || !game.round ? 0
@@ -16,57 +17,10 @@ export const tilt = () => (game.mode !== 'play' || !game.round ? 0
   + (on('drunk') ? Math.sin(game.round.t * 1.1) * (calm ? .05 : .15) : 0));
 export const zoom = () => (level('flip') === 2 ? .82 : on('drunk') ? .95 : 1);
 
-const cowSize = () => clamp(.42 + Math.log2(mult() + 1) * .13, .42, 1.35);
-let shownCow = .4;
-
 export function draw(t) {
   const H = game.stage;
   X.setTransform(H.d * H.s, 0, 0, H.d * H.s, 0, 0);
   if (game.mode === 'play') drawPlay(t); else drawTavern(t);
-}
-
-/* ---------- 台下：拼句子、收场 ---------- */
-function drawTavern(t) {
-  const { w, h } = game.stage, E = game.ending;
-  drawScene(t, 0);
-  const base = Math.min(1.15, h / 260);
-  shownCow += ((game.words.length ? cowSize() : .36) - shownCow) * .12;
-  game.puff *= .88;
-  const s = shownCow * (1 + game.puff * .18) * base, floor = h * .72, hx = w * .24;
-
-  if (game.mode === 'talk') {
-    const cx = w * .62, cy = h * .47;
-    X.strokeStyle = K; X.lineWidth = 5; X.beginPath(); X.moveTo(hx + 18 * base, floor - 14 * base); X.quadraticCurveTo(cx - 120 * s, floor + 4, cx - 58 * s, cy + 12 * s); X.stroke();
-    drawCow(cx, cy, s, t);
-    drawHero(hx, floor, 0, { s: 1.35 * base, m: .45 + game.puff * .5, arm: 1 });
-    const f = inSlot('fo')[0];
-    if (f && !game.round) drawFoe({ k: f.id, x: w - 46, y: h * .74 + Math.sin(t * 2) * 3, z: 1.1, t, ph: 0, st: 0, m: 1, hp: 1, r: 10 });
-  } else if (E) {
-    E.t += .016;
-    if (E.win) drawWin(t, w, h, s, base, E); else drawBust(t, w, h, s, base, E);
-  }
-  drawCurtain(t);
-}
-
-function drawWin(t, w, h, s, base, E) {
-  drawCow(w * .56, h * .42 - Math.sin(t * 2) * 6, s * 1.05, t);
-  drawHero(w * .24, h * .72, Math.abs(Math.sin(t * 6)) * 10, { s: 1.35 * base, up: 1, m: .9 });
-  for (const [a, b, v] of E.rain) { // 铜钱雨
-    const y = ((b + t * .35 * v) % 1) * (h + 30) - 15;
-    X.lineWidth = 2.5; oval(a * w, y, 7 * Math.abs(Math.cos(t * 5 * v + a * 9)) + 1.5, 7, Y, K);
-  }
-}
-
-function drawBust(t, w, h, s, base, E) {
-  drawCow(w * .6, h * .74, s * .95, 0, 1);
-  drawHero(w * .26, h * .74, 0, { s: 1.35 * base, m: .1, sit: 1 });
-  X.strokeStyle = K; X.lineWidth = 5;
-  const k = Math.min(1, E.t * 3);
-  for (let i = 0; i < 9; i++) {
-    const a = i / 9 * TAU + .2;
-    X.beginPath(); X.moveTo(w * .6 + Math.cos(a) * 40 * k, h * .6 + Math.sin(a) * 30 * k); X.lineTo(w * .6 + Math.cos(a) * 78 * k, h * .6 + Math.sin(a) * 56 * k); X.stroke();
-  }
-  text('砰！', w * .6, h * .42, 40 * base);
 }
 
 /* ---------- 台上：演 ---------- */
@@ -119,11 +73,10 @@ function drawShadows(G, dark) {
 }
 
 function drawBowl(i, G, t, dark) {
-  const b = bowl(i), q = G.ate[i] / 7, body = 'M-19 -4 Q-17 17 0 17 Q17 17 19 -4Z';
+  const b = bowl(i), q = G.ate[i] / 7;
   X.lineWidth = 7; X.strokeStyle = dark ? W : K; ring(b.x, b.y, 29);
   X.strokeStyle = q < .35 && Math.sin(t * 16) > 0 ? RD : Y; X.lineWidth = 5; ring(b.x, b.y, 29, -1.57, -1.57 + TAU * q);
-  X.save(); X.translate(b.x, b.y); X.lineWidth = 3; shape(body, W, K); oval(0, -4, 19, 6, Y, K);
-  X.strokeStyle = K; X.beginPath(); X.moveTo(4, -5); X.lineTo(18, -24); X.moveTo(8, -4); X.lineTo(23, -21); X.stroke(); X.restore();
+  X.save(); X.translate(b.x, b.y); X.lineWidth = 3; drawBowlBody(); X.restore();
   if (q < .35) text('要坨了', b.x + (i ? -14 : 14), b.y - 38, 18);
 }
 

@@ -12,7 +12,7 @@ header{display:flex;align-items:center;gap:10px;color:var(--w);padding:6px 14px}
 h1{font:400 32px/1 "ZCOOL KuaiLe","Noto Sans SC",sans-serif;margin:0}
 header span{font-weight:800;font-size:15px;margin-right:auto;white-space:nowrap}
 header button{min-height:44px;font-size:14px;padding:0 10px;white-space:nowrap}
-#say{background:var(--w);border-block:3px solid var(--k);padding:7px 14px 9px;font-weight:800;font-size:clamp(17px,4.6vw,21px);line-height:1.95;max-height:36vh;overflow-y:auto}
+#say{background:var(--w);border-block:3px solid var(--k);padding:7px 14px 9px;font-weight:800;font-size:clamp(17px,4.6vw,21px);line-height:1.95;min-height:calc(3.9em + 22px);max-height:36vh;overflow-y:auto}
 #say button{display:inline;font-size:inherit;line-height:1.4;min-height:0;padding:3px 8px;margin:0 2px;border-radius:9px;background:var(--y);-webkit-box-decoration-break:clone;box-decoration-break:clone}
 #say span{white-space:nowrap}#say button{white-space:normal}#say .no{background:var(--w);border-style:dashed;color:#5a5560}#say .cur{outline:4px solid var(--r);outline-offset:1px}
 #say .l2{background:var(--k);color:var(--w)}#say .l0{background:none;border-color:transparent;color:#4a4652;padding:3px 0}

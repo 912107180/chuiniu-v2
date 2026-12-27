@@ -80,6 +80,7 @@ export function drawHero(x, y, z, o = {}) {
   X.fillStyle = K; X.fillRect(-12, 22, 8, 6); X.fillRect(4, 22, 8, 6);
   X.strokeStyle = K; X.lineWidth = 5; X.beginPath();
   if (o.up) { X.moveTo(-13, -2); X.lineTo(-26, -20); X.moveTo(13, -2); X.lineTo(26, -20); }
+  else if (o.one) { X.moveTo(13, 0); X.lineTo(27, -18); }
   else { X.moveTo(-13, 0); X.lineTo(-22, 10); X.moveTo(13, 0); X.lineTo(o.arm ? 25 : 22, o.arm ? -6 : 10); }
   X.stroke();
   X.lineWidth = 4; oval(0, -22, 16, 15, '#ffe2c2', K); shape('M-16 -25 Q-12 -40 0 -39 Q12 -40 16 -25 Q0 -33 -16 -25Z', K); oval(0, -42, 6, 5, K);
@@ -91,6 +92,12 @@ export function drawHero(x, y, z, o = {}) {
   if (m > .4) oval(0, -10 + m * 5, 2 + m * 2, 1 + m * 2, RD);
   if (o.dr) { X.globalAlpha *= .8; oval(-10, -15, 4, 2.5, '#ff8fa3'); oval(10, -15, 4, 2.5, '#ff8fa3'); }
   X.restore();
+}
+
+/** 一碗面，原点在碗口下面一点 */
+export function drawBowlBody() {
+  shape('M-19 -4 Q-17 17 0 17 Q17 17 19 -4Z', W, K); oval(0, -4, 19, 6, Y, K);
+  X.strokeStyle = K; X.beginPath(); X.moveTo(4, -5); X.lineTo(18, -24); X.moveTo(8, -4); X.lineTo(23, -21); X.stroke();
 }
 
 export function drawGranny(x, y) {
