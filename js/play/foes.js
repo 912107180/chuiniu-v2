@@ -1,12 +1,17 @@
 // 对手：造出来、放上台、怎么走
 import { TAU, clamp, rand } from '../core/util.js';
+import { RAID, TIERS, WORDS } from '../data/words.js';
 import { game } from '../core/state.js';
-import { count, foeKind, level, on } from '../core/sentence.js';
+import { count, foeKind, inSlot, level, on } from '../core/sentence.js';
 import { tone } from '../core/audio.js';
+import { emit } from '../core/bus.js';
+import { shout } from './combat.js';
 
 const RADIUS = { wolf: 17, goose: 16, moon: 21, bug: 9 };
+/** 候场队列里的三种：普通的、狼王或太阳、踢馆的大块头 */
+export const PLAIN = 0, KING = 1, RAIDER = 2;
 
-/** 造一个对手。o.gen 第几代分裂，o.z 额外缩放，o.stn 出场发愣几秒 */
+/** 造一个对手。boss 见上面三种，o.gen 第几代分裂，o.z 额外缩放，o.stn 出场发愣几秒 */
 export function makeFoe(boss, x, y, o = {}) {
   const k = foeKind(), huge = level('three') === 2, ox = k === 'bug' && level('bug') === 2;
   let z = count() >= 60 ? .82 : 1;
@@ -19,11 +24,11 @@ export function makeFoe(boss, x, y, o = {}) {
   let hp = k === 'goose' && level('goose') ? 2 : 1;
   if (huge) hp += 2;
   if (ox) hp += 1;
-  if (boss) hp = 6;
+  if (boss) hp = boss === RAIDER ? TIERS[RAID].hp : 6;
   if (o.gen) hp = 1;
 
   return {
-    k, x, y, z, r: RADIUS[k] * z, hp, m: hp, boss, gen: o.gen || 0, stn: o.stn || 0,
+    k, x, y, z, r: RADIUS[k] * z, hp, m: hp, boss, raid: boss === RAIDER, gen: o.gen || 0, stn: o.stn || 0,
     t: 0, ph: rand(0, TAU),   // 活了多久、晃动相位
     st: 0, an: 0,             // 狼的扑击阶段、鹅有没有生气
     kx: 0, ky: 0,             // 被打退的速度
@@ -60,8 +65,27 @@ export function spawn() {
       if (k === 'bug' && Math.random() < .4) { x = bx + rand(-30, 30); y = -20; }
     }
     G.foes.push(makeFoe(boss, x, y));
+    if (boss === RAIDER) {
+      shout('踢馆的来了！', clamp(x, 90, H.w - 90), clamp(y, 90, H.h - 90), 1);
+      tone(120, .6, .25, 'sawtooth', 60);
+      G.hint = 2.6; emit('hint', '放倒大块头，全场就泄气');
+    }
   }
   G.spawnIn = (G.total <= 3 ? 1.9 : G.total <= 30 ? 1.12 : .3) * group;
+}
+
+/** 踢馆的要来：候场或台上已经有大块头，就让它来踢；没有就新来一个，排在第 at 个 */
+export function sendRaider(at = 0) {
+  const G = game.round, i = G.queue.indexOf(KING), king = G.foes.find(e => e.boss);
+  if (i >= 0) G.queue[i] = RAIDER;
+  else if (king) { king.raid = true; king.hp = king.m = TIERS[RAID].hp; }
+  else { G.queue.splice(at, 0, RAIDER); G.total++; }
+  G.boss = 1;
+}
+/** 嘴硬顶住这一档质疑，要多来几个 */
+export function extra(w) {
+  const { add } = TIERS[w.tier ?? 0];
+  return w.l === 2 && add ? Math.max(1, Math.round(WORDS[inSlot('nu')[0].id].c[1] * add)) : 0;
 }
 
 /** 每种对手的走法：返回朝目标的速度 v 和额外的侧向速度 sx, sy */

@@ -2,7 +2,7 @@
 import { $, fmt } from '../core/util.js';
 import { WORDS } from '../data/words.js';
 import { game } from '../core/state.js';
-import { inSlot, story, unit, wordMult } from '../core/sentence.js';
+import { inSlot, raided, story, unit, wordMult } from '../core/sentence.js';
 import { save } from '../core/store.js';
 import { tone } from '../core/audio.js';
 import { listen } from '../core/bus.js';
@@ -26,7 +26,7 @@ const encoreCard = k => {
 };
 
 function showWin(p, E) {
-  p.innerHTML = `<h2>圆上了！赏钱 ${fmt(E.v)} 文</h2><p>最长 ${E.best} 连。</p>`
+  p.innerHTML = `<h2>圆上了！赏钱 ${fmt(E.v)} 文</h2><p>${raided() ? '连踢馆的都服了！' : ''}最长 ${E.best} 连。</p>`
     + (E.encores.length
       ? `<p>听众还不过瘾：“就这？”加一句再演一遍，赏钱翻倍；吹破了，一文都没有。</p><div class="g">${E.encores.map(encoreCard).join('')}</div>`
       : '<p>词都用光了，你把能吹的全吹了。</p>')

@@ -1,5 +1,6 @@
 // 每一帧怎么画
 import { TAU, calm, clamp, rand } from '../core/util.js';
+import { RAID } from '../data/words.js';
 import { game } from '../core/state.js';
 import { inSlot, level, method, mult, on } from '../core/sentence.js';
 import { bowl, granny } from '../play/round.js';
@@ -80,6 +81,7 @@ function drawPlay(t) {
   if (on('noodle')) for (let i = 0; i < level('noodle'); i++) drawBowl(i, G, t, dark);
   const talking = method() === 'talk' && G.ptr.d;
   drawCast(G, t, dark, talking);
+  if (!dark) for (const e of G.foes) if (e.raid) text('踢馆的', e.x, e.y - e.r * 2 - 24, 20);
   drawMethod[method()](G, t, ink, talking);
   for (const f of G.fx) if (f.k === 'r') { // 冲击圈
     const q = f.l / f.m;
@@ -98,7 +100,11 @@ function drawPlay(t) {
     X.globalAlpha = 1;
   }
   drawCurtain(t);
-  if (G.ask) { X.fillStyle = 'rgba(20,18,26,.35)'; X.fillRect(0, 0, w, h); text('慢着！', w / 2, h * .5, 44); }
+  if (G.ask) {
+    const raid = G.ask.tier === RAID;
+    X.fillStyle = 'rgba(20,18,26,.35)'; X.fillRect(0, 0, w, h);
+    text(raid ? '踢馆！' : '慢着！', w / 2, h * .5, raid ? 60 : 44);
+  }
 }
 
 /** 会隐身的对手现在有多明显，0 看不见，1 全看见 */

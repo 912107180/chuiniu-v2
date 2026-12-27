@@ -1,18 +1,23 @@
 // 一局戏：开演、每一帧、收场
 import { calm, clamp, hypot, rand } from '../core/util.js';
-import { WORDS } from '../data/words.js';
+import { BOSSES, RAID, TIERS, WORDS } from '../data/words.js';
 import { game } from '../core/state.js';
-import { count, foeKind, level, method, on, pay } from '../core/sentence.js';
+import { count, foeKind, level, method, on, pay, raided } from '../core/sentence.js';
 import { save } from '../core/store.js';
 import { clap, hiss, startAudio, tone } from '../core/audio.js';
 import { emit } from '../core/bus.js';
-import { makeFoe, spawn, steer } from './foes.js';
+import { KING, PLAIN, extra, sendRaider, spawn, steer } from './foes.js';
 import { applaud, loseFace, shout } from './combat.js';
 import { current, ready } from './methods.js';
 import { heckle } from './heckle.js';
 
 export const maxFace = () => (level('frail') >= 1 ? 1 : 3);
-const speed = () => (level('quick') === 2 ? 1.75 : level('quick') === 1 ? 1.38 : 1);
+/** 对手走多快：顶住的质疑越狠越快，踢馆那份只在大块头还站着时算 */
+function speed() {
+  let k = 1;
+  for (const w of game.words) if (w.l === 2 && (w.tier !== RAID || game.round.foes.some(e => e.raid))) k *= TIERS[w.tier ?? 0].speed;
+  return Math.min(1.9, Math.min(1.25, k) * (level('quick') === 2 ? 1.75 : level('quick') === 1 ? 1.38 : 1));
+}
 const NOODLE_TIME = 7; // 面几秒会坨
 
 export function begin() {
@@ -39,7 +44,8 @@ export function begin() {
     freeze: 0,                             // 打中一片时，台上停住几秒
     fx: [], texts: [], cheer: 0, shake: 0, slow: 0, hint: 2.6,
   };
-  addFoes(count());
+  addFoes(count() + game.words.reduce((n, w) => n + extra(w), 0));
+  if (raided()) sendRaider(game.round.queue.length >> 1);
   emit('begin');
   tone(330, .18, .1); tone(494, .25, .1, 'triangle', 0, 0, .14);
 }
@@ -47,10 +53,10 @@ export function begin() {
 /** 狼王、太阳混进候场队列里 */
 export function addFoes(n) {
   const G = game.round;
-  for (let i = 0; i < n; i++) G.queue.push(0);
+  for (let i = 0; i < n; i++) G.queue.push(PLAIN);
   G.total += n;
   if (level(foeKind()) === 2 && (foeKind() === 'wolf' || foeKind() === 'moon') && !G.boss) {
-    G.boss = 1; G.queue.splice(G.queue.length >> 1, 0, 1); G.total++;
+    G.boss = 1; G.queue.splice(G.queue.length >> 1, 0, KING); G.total++;
   }
 }
 
@@ -146,7 +152,7 @@ function stepFoes(G, dt, fdt, M) {
       if (z < mr * mr && z > .01) { const s = Math.sqrt(z), u = (mr - s) * .2; e.x += ax / s * u; e.y += ay / s * u; }
     }
 
-    const dodge = !forGran && (h.jump || h.dash || h.safe > 0);
+    const dodge = !forGran && (h.jump || h.dash || (h.safe > 0 && !e.raid)); // 踢馆的不管你有没有保护
     d = hypot(T.x - e.x, T.y - e.y);
     if (d < e.r * .75 + 13 && !dodge) {
       if (G.inv <= 0) {
@@ -174,7 +180,7 @@ function stepFoes(G, dt, fdt, M) {
 /** “你被一只大鹅拧了” */
 function blame(e, forGran) {
   const d = WORDS[e.k];
-  const who = e.boss ? (e.k === 'wolf' ? '狼王' : '太阳') : (d.u === '个' ? '一个' : '一只') + (level(e.k) === 0 ? d.a : d.t);
+  const who = e.boss ? (e.raid ? '踢馆的' : '') + BOSSES[e.k] : (d.u === '个' ? '一个' : '一只') + (level(e.k) === 0 ? d.a : d.t);
   return (forGran ? '奶奶' : '你') + '被' + who + { moon: '砸中了', bug: '叮了', goose: '拧了', wolf: '咬了' }[e.k];
 }
 
@@ -203,6 +209,7 @@ export function end(win) {
   };
   if (win) {
     game.st.win++; clap();
+    if (raided()) game.st.raidWin++;
     [523, 659, 784, 1047].forEach((f, i) => tone(f, .3, .12, 'triangle', 0, 0, i * .09));
   } else { hiss(.5, .5, 700); tone(500, .6, .25, 'sawtooth', 50); }
   save('st', game.st);
@@ -230,6 +237,6 @@ export function encore(id) {
 /** 原话再讲一遍 */
 export function retry() {
   game.st.re++;
-  game.words.forEach(w => { w.l = 1; });
+  game.words.forEach(w => { w.l = 1; w.tier = 0; });
   begin();
 }

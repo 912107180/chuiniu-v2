@@ -34,6 +34,8 @@ header button{min-height:44px;font-size:14px;padding:0 10px;white-space:nowrap}
 .g .on{background:var(--y)}
 .row{display:flex;gap:10px;margin-top:10px}.row button{flex:1;min-height:56px;font-size:18px}
 .go{background:var(--y);box-shadow:0 5px 0 var(--k)}.row button:disabled{background:#d99aab;color:#4b1524;box-shadow:none}
+.row #tier{min-height:44px;font-size:14px}
+#pan .tier{margin-bottom:2px}#pan .hot{color:var(--y)}
 #pan h2{font:400 32px/1.15 "ZCOOL KuaiLe","Noto Sans SC",sans-serif;margin:0 auto 4px}
 #bar{height:10px;background:var(--d);border-radius:5px;overflow:hidden;margin-bottom:10px}#bar div{height:100%;background:var(--y);width:100%}
 

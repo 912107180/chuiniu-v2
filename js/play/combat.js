@@ -30,6 +30,7 @@ export function kill(e, dx, dy, { bowl = 0, flat = false } = {}) {
 export function dismiss(e) {
   const G = game.round;
   e.dead = 1; G.out++; chain(G); pop(Math.min(G.combo, 24) * 26);
+  if (e.raid) { G.slow = .8; G.freeze = .12; G.cheer = 1.6; shout('踢馆的服了！', G.hero.x, G.hero.y - 98, 1); clap(); }
   const maxGen = level('split') === 2 ? 2 : level('split') === 1 ? 1 : 0;
   if (e.gen < maxGen && !e.boss) for (const s of [-1, 1]) {
     const c = makeFoe(0, e.x + s * 14, e.y, { gen: e.gen + 1, z: Math.pow(.72, e.gen + 1), stn: .45 });
@@ -53,8 +54,8 @@ export function hit(e, dx, dy, power, how) {
   e.hp -= power;
   const q = hypot(dx, dy) || 1;
   if (e.hp <= 0) { kill(e, dx / q, dy / q, how); return 1; }
-  e.kx = dx / q * (e.boss ? 120 : 210);
-  e.ky = dy / q * (e.boss ? 120 : 210);
+  const push = e.raid ? 330 : e.boss ? 120 : 210;
+  e.kx = dx / q * push; e.ky = dy / q * push;
   e.an = 1; e.st = 0; e.fl = .16;
   tone(180, .1, .12, 'square', 90);
   return 0;
