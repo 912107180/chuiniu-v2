@@ -30,6 +30,23 @@ test('屁股：打中没打死也算坐中', () => {
   assert.ok(!e.dead); assert.ok(G.stun <= 0);
 });
 
+test('连击：1.1 秒内接上就往上数，断了从头来，记住最长的', () => {
+  const G = stage({ st: 'drunk', me: 'butt' });
+  for (let i = 0; i < 3; i++) { put(G, 100 + i * 100, 300); down(100 + i * 100, 300); up(); run(.35); }
+  assert.deepEqual([G.combo, G.best], [3, 3]);
+  run(1.2); assert.equal(G.combo, 0);
+  put(G, 100, 300); down(100, 300); up(); run(.35);
+  assert.deepEqual([G.combo, G.best], [1, 3]);
+});
+test('一招打发 4 个以上，台上停一下；3 个不停', () => {
+  for (const [n, stops] of [[3, false], [4, true]]) {
+    const G = stage({ st: 'drunk', me: 'butt' });
+    for (let i = 0; i < n; i++) put(G, 90 + i * 8, 300);
+    down(100, 300); up(); run(.32);
+    assert.equal(G.freeze > 0, stops, `一招 ${n} 个`);
+  }
+});
+
 import { move } from './helper.mjs';
 const swipe = (x0, y0, x1, y1) => { down(x0, y0); for (let i = 1; i <= 8; i++) move(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8); up(); };
 

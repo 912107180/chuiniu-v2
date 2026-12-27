@@ -210,8 +210,6 @@ const talk = {
     dismiss(e); bowOut(e, e.x < G.hero.x ? -1 : 1);
     shout(pick(['有道理', '服了', '打扰了', '我错了']), e.x, e.y - 26);
     G.cd = TUNE.talk.rest();
-    G.chain = G.t - G.chainAt < 1 ? G.chain + 1 : 1; G.chainAt = G.t; // 一个接一个地服，叫好
-    if (G.chain % 4 === 0) applaud(G.chain);
   },
 };
 

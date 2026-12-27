@@ -92,6 +92,11 @@ function drawPlay(t) {
   X.restore();
 
   drawTexts(G, w, h);
+  if (G.combo >= 5) { // 刚涨的那一下字大一点
+    X.globalAlpha = clamp(G.comboLeft * 2.5, 0, 1);
+    text(G.combo + ' 连', w / 2, h * .24, 26 + Math.min(G.combo, 40) * .6 + clamp(G.comboLeft - .95, 0, .15) * 60);
+    X.globalAlpha = 1;
+  }
   drawCurtain(t);
   if (G.ask) { X.fillStyle = 'rgba(20,18,26,.35)'; X.fillRect(0, 0, w, h); text('慢着！', w / 2, h * .5, 44); }
 }

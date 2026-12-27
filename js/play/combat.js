@@ -1,5 +1,6 @@
 // 打中、打飞、丢脸
 import { calm, hypot, rand } from '../core/util.js';
+import { COMBOS } from '../data/words.js';
 import { game } from '../core/state.js';
 import { level } from '../core/sentence.js';
 import { save } from '../core/store.js';
@@ -26,7 +27,7 @@ export function kill(e, dx, dy) {
 /** 算作打发了：记数，会分裂的在这里分裂 */
 export function dismiss(e) {
   const G = game.round;
-  e.dead = 1; G.out++; pop();
+  e.dead = 1; G.out++; chain(G); pop(Math.min(G.combo, 24) * 26);
   const maxGen = level('split') === 2 ? 2 : level('split') === 1 ? 1 : 0;
   if (e.gen < maxGen && !e.boss) for (const s of [-1, 1]) {
     const c = makeFoe(0, e.x + s * 14, e.y, { gen: e.gen + 1, z: Math.pow(.72, e.gen + 1), stn: .45 });
@@ -35,6 +36,14 @@ export function dismiss(e) {
   }
   emit('hud');
 }
+
+/** 连着打发，断了就从头数 */
+function chain(G) {
+  G.combo++; G.comboLeft = COMBO_TIME; G.best = Math.max(G.best, G.combo);
+  const s = COMBOS[G.combo];
+  if (s) { G.cheer = .8; shout(s, G.hero.x, G.hero.y - 70, 1); clap(); }
+}
+const COMBO_TIME = 1.1; // 几秒内打发下一个才算连着
 
 /** 打一下，power 是几点伤害。打发掉了返回 1，否则返回 0 */
 export function hit(e, dx, dy, power) {
@@ -49,12 +58,13 @@ export function hit(e, dx, dy, power) {
   return 0;
 }
 
-/** 一次打发一片，台下叫好 */
+/** 一招打发一片：台上停一下，台下叫好 */
 export function applaud(n) {
   const G = game.round;
   if (n < 4) return;
-  G.cheer = .6;
-  shout(n >= 8 ? '绝了！' : '好！', G.hero.x, G.hero.y - 70, 1);
+  G.cheer = .6; G.freeze = Math.max(G.freeze, n >= 8 ? .09 : .05);
+  if (!calm) G.shake = Math.max(G.shake, n >= 8 ? 9 : 6);
+  shout(`一招${n}个！`, G.hero.x, G.hero.y - 98, 1);
   clap();
 }
 

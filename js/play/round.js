@@ -7,7 +7,7 @@ import { save } from '../core/store.js';
 import { clap, hiss, startAudio, tone } from '../core/audio.js';
 import { emit } from '../core/bus.js';
 import { makeFoe, spawn, steer } from './foes.js';
-import { loseFace, shout } from './combat.js';
+import { applaud, loseFace, shout } from './combat.js';
 import { current, ready } from './methods.js';
 import { heckle } from './heckle.js';
 
@@ -32,7 +32,8 @@ export function begin() {
     ptr: { d: 0, x: 0, y: 0 },             // 手指
     ink: 0, trail: [], struck: null, swept: 0, queued: null, // 扫帚这一笔，和歇手时先记着的下一笔
     charge: 0, hoarse: 0,                  // 憋气几秒了、嗓子哑没哑
-    chain: 0, chainAt: -9,                 // 连着说服了几个
+    combo: 0, comboLeft: 0, best: 0,       // 连着打发了几个、还剩几秒会断、这局最长多少
+    freeze: 0,                             // 打中一片时，台上停住几秒
     fx: [], texts: [], cheer: 0, shake: 0, slow: 0, hint: 2.6,
   };
   addFoes(count());
@@ -89,6 +90,7 @@ export function step(dt) {
   const G = game.round, H = game.stage, h = G.hero, fdt = dt * speed(), M = current();
   G.t += dt; G.hint -= dt; G.inv = Math.max(0, G.inv - dt); G.cd -= dt; G.stun -= dt; G.sore -= dt; h.safe -= dt;
   G.shake = Math.max(0, G.shake - dt * 26); G.cheer -= dt;
+  G.comboLeft -= dt; if (G.comboLeft <= 0) G.combo = 0;
   h.x = clamp(h.x, 20, H.w - 20); h.y = clamp(h.y, H.h * .33, H.h - 60);
   if (level('frail') === 2) h.x = clamp(h.x + Math.cos(G.t * .8) * 52 * dt, 40, H.w - 40);
 
@@ -114,6 +116,7 @@ export function step(dt) {
 function stepFoes(G, dt, fdt, M) {
   const h = G.hero, H = game.stage, gran = on('gran') ? granny() : null;
   const es = G.foes, N = es.length, talking = G.ptr.d && ready();
+  let served = 0;
   for (const e of es) {
     if (e.dead) continue;
     e.t += fdt; e.fl -= dt;
@@ -123,7 +126,7 @@ function stepFoes(G, dt, fdt, M) {
 
 
     if (M.talkTo?.(G, e, dt, fdt, go, talking)) {
-      if (e.tk >= 1) { M.won(G, e); tone(620, .12, .1); continue; }
+      if (e.tk >= 1) { M.won(G, e); served++; continue; }
     } else e.tk = Math.max(0, e.tk - dt * .4);
 
     e.x += (ux * go.v + go.sx) * fdt + e.kx * dt;
@@ -160,6 +163,7 @@ function stepFoes(G, dt, fdt, M) {
       e.pl -= dt;
     }
   }
+  if (served) { tone(620, .12, .1); applaud(served); }
   return true;
 }
 
@@ -190,7 +194,7 @@ export function end(win) {
   const G = game.round;
   game.mode = win ? 'win' : 'lose';
   game.ending = {
-    win, t: 0, left: G.total - G.out, by: G.by, v: pay(),
+    win, t: 0, left: G.total - G.out, by: G.by, v: pay(), best: G.best,
     rain: Array.from({ length: 26 }, () => [Math.random(), Math.random(), rand(.5, 1)]),
   };
   if (win) {

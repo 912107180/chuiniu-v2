@@ -2,7 +2,7 @@
 import { clamp, rand } from './util.js';
 import { load, save } from './store.js';
 
-let ac, noise, lastPop = 0;
+let ac, noise, lastPop = 0, lastClap = -1;
 export let muted = load('mute', false);
 export function toggleMute() { muted = !muted; save('mute', muted); return muted; }
 
@@ -49,9 +49,16 @@ export function hiss(dur, vol, freq, delay = 0) {
   src.connect(filter).connect(gain); src.start(now); src.stop(now + dur);
 }
 
-export function pop() {
+/** 打发一个的声音，lift 是音调抬高多少 */
+export function pop(lift = 0) {
   if (ac && ac.currentTime - lastPop < .035) return;
   lastPop = ac ? ac.currentTime : 0;
-  tone(rand(420, 640), .13, .13, 'triangle', rand(900, 1300));
+  tone(rand(400, 500) + lift, .13, .13, 'triangle', rand(900, 1050) + lift * 1.5);
 }
-export function clap() { for (let i = 0; i < 9; i++) hiss(.06, .16, rand(1100, 2400), i * .07 + rand(0, .03)); }
+export function clap() {
+  if (ac) {
+    if (ac.currentTime - lastClap < .3) return;
+    lastClap = ac.currentTime;
+  }
+  for (let i = 0; i < 9; i++) hiss(.06, .16, rand(1100, 2400), i * .07 + rand(0, .03));
+}
