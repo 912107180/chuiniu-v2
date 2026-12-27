@@ -28,9 +28,11 @@ export function begin() {
     cd: 0, stun: 0, sore: 0,               // 歇手、发愣、屁股疼
     asked: new Set(), ask: null,           // 被质问过的词、正在被质问的词
     ate: [NOODLE_TIME, NOODLE_TIME],       // 两碗面各剩几秒
-    hero: { x: H.w / 2, y: H.h * .62, z: 0, jump: null, next: null, safe: 0 },
+    // go 扫帚带着往哪冲，dash 正在冲、碰不着
+    hero: { x: H.w / 2, y: H.h * .62, z: 0, jump: null, next: null, safe: 0, go: null, dash: false },
     ptr: { d: 0, x: 0, y: 0 },             // 手指
     ink: 0, trail: [], struck: null, swept: 0, queued: null, // 扫帚这一笔，和歇手时先记着的下一笔
+    stroke: 0, aim: null,                  // 这一笔划了几秒、扫帚朝哪边
     charge: 0, hoarse: 0,                  // 憋气几秒了、嗓子哑没哑
     combo: 0, comboLeft: 0, best: 0,       // 连着打发了几个、还剩几秒会断、这局最长多少
     freeze: 0,                             // 打中一片时，台上停住几秒
@@ -109,7 +111,8 @@ export function step(dt) {
 
   if (!G.queue.length && !G.foes.length) return end(true);
   const k = G.out / G.total, marks = G.total <= 3 ? [.3] : G.total <= 30 ? [.28, .66] : [.2, .48, .76];
-  if (G.asked.size < marks.length && k >= marks[G.asked.size] && !h.jump) heckle();
+  const busy = h.jump || G.trail.length > 1; // 一招使到一半不打断
+  if (G.asked.size < marks.length && k >= marks[G.asked.size] && !busy) heckle();
 }
 
 /** 对手挨个走一步。这一局中途结束了就返回 false */
@@ -142,7 +145,7 @@ function stepFoes(G, dt, fdt, M) {
       if (z < mr * mr && z > .01) { const s = Math.sqrt(z), u = (mr - s) * .2; e.x += ax / s * u; e.y += ay / s * u; }
     }
 
-    const dodge = !forGran && (h.jump || h.safe > 0);
+    const dodge = !forGran && (h.jump || h.dash || h.safe > 0);
     d = hypot(T.x - e.x, T.y - e.y);
     if (d < e.r * .75 + 13 && !dodge) {
       if (G.inv <= 0) {

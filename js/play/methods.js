@@ -13,11 +13,17 @@ const by = (id, soft, plain, hard) => [soft, plain, hard][level(id)];
 /** 打法的全部数值都在这里，调手感只改这张表 */
 export const TUNE = {
   broom: {
-    ink: () => by('broom', 380, 320, 320),   // 一笔能划多长
-    reach: () => by('broom', 48, 28, 10),    // 判定半宽
-    width: () => by('broom', 84, 48, 14),    // 画出来多宽
-    rest: () => (on('one') ? .35 : .08),
-    shove: 420,                              // 没倒的被扫多远（约五分之一这个数）
+    ink: () => by('broom', 430, 340, 340),   // 一笔能划多长
+    reach: () => by('broom', 46, 22, 7),     // 判定半宽
+    width: () => by('broom', 80, 38, 10),    // 画出来多宽
+    rest: () => (on('one') ? .55 : .1),
+    power: 2,
+    lead: 36,                                // 人跟在扫帚头后面多远
+    dash: .5,                                // 每一笔的头几秒是冲着走的，碰不着
+    safe: () => (on('one') ? .75 : .5),      // 收笔后几秒碰不着
+    clear: 105,                              // 收笔时，多近的会被震开
+    shove: 420,                              // 震开的力道（约五分之一这个数）
+    bowl: 2,                                 // 扫飞的能撞倒几个，最多传几层
   },
   roar: {
     full: () => by('roar', .7, .95, 1.6),    // 憋满要几秒
@@ -50,16 +56,22 @@ export const ready = () => game.round.cd <= 0 && game.round.stun <= 0 && !itchin
 export const roarReach = () => TUNE.roar.reach() * (game.round.hoarse ? TUNE.roar.hoarse : 1) * clamp(game.round.charge / TUNE.roar.full(), .25, 1);
 
 function sweepEnd() {
-  const G = game.round;
+  const G = game.round, T = TUNE.broom;
   if (!G.trail.length) return;
-  G.fx.push({ k: 's', p: G.trail, l: .22, m: .22, w: TUNE.broom.width() });
+  G.fx.push({ k: 's', p: G.trail, l: .22, m: .22, w: T.width() });
+  if (G.trail.length > 1) { // 收笔，震开人要落脚的地方
+    const [x, y] = G.hero.go ?? [G.hero.x, G.hero.y];
+    G.hero.safe = T.safe();
+    for (const e of G.foes) if (!e.dead && hypot(e.x - x, e.y - y) < T.clear) pushAway(e, { x, y }, T.shove);
+    G.fx.push({ k: 'r', x, y, r: 95, l: .22, m: .22 });
+  }
   if (G.ptr.d) G.queued = { pts: [G.trail.at(-1)], done: false }; // 一笔划到头手还没松，接着划就是下一笔
-  G.trail = []; G.ink = 0; G.cd = TUNE.broom.rest();
+  G.trail = []; G.ink = 0; G.cd = T.rest();
   applaud(G.swept);
 }
 
 function sweepStart(G, x, y) {
-  G.ink = TUNE.broom.ink(); G.trail = [[x, y]]; G.struck = new Set(); G.swept = 0;
+  G.ink = TUNE.broom.ink(); G.trail = [[x, y]]; G.struck = new Set(); G.swept = 0; G.stroke = 0;
 }
 
 function sweepTo(G, x, y) {
@@ -67,14 +79,16 @@ function sweepTo(G, x, y) {
   const [ox, oy] = G.trail.at(-1), dx = x - ox, dy = y - oy, l = hypot(dx, dy);
   if (l < 1) return;
   G.ink -= l; G.trail.push([x, y]);
-  const reach = TUNE.broom.reach();
+  const { reach, power, bowl, lead } = TUNE.broom, H = game.stage, turn = Math.min(1, l / 30);
+  const aim = G.aim ??= [dx / l, dy / l]; // 扫帚朝哪边，慢慢转过去
+  aim[0] += (dx / l - aim[0]) * turn; aim[1] += (dy / l - aim[1]) * turn;
+  G.hero.go = [clamp(x - aim[0] * lead, 24, H.w - 24), clamp(y - aim[1] * lead, H.h * .33, H.h - 62)];
   for (const e of G.foes) {
     if (G.struck.has(e) || e.dead) continue;
     const t = clamp(((e.x - ox) * dx + (e.y - oy) * dy) / (l * l), 0, 1);
-    if (hypot(e.x - ox - dx * t, e.y - oy - dy * t) < e.r + reach) {
+    if (hypot(e.x - ox - dx * t, e.y - oy - dy * t) < e.r + reach()) {
       G.struck.add(e);
-      G.swept += hit(e, dx / l + (e.x - G.hero.x) / 160, dy / l + (e.y - G.hero.y) / 160, 1);
-      if (!e.dead && !e.boss) { e.kx = dx / l * TUNE.broom.shove; e.ky = dy / l * TUNE.broom.shove; } // 没倒的顺着扫帚被扫远
+      G.swept += hit(e, dx / l + (e.x - G.hero.x) / 160, dy / l + (e.y - G.hero.y) / 160, power, { bowl });
     }
   }
   if (G.trail.length === 6) hiss(.16, .14, 900);
@@ -94,6 +108,19 @@ function sweepQueued(G) {
 }
 const QUEUE_TIME = .5;
 
+/** 扫飞的撞倒后面的，一层一层传下去 */
+function bowlOver(G) {
+  for (const f of [...G.flying]) {
+    if (!f.bowl) continue;
+    for (const e of [...G.foes]) {
+      if (f.hits >= TUNE.broom.bowl) break;
+      if (e.dead || e.boss || e.stn > 0 || f.last === e || hypot(e.x - f.e.x, e.y - f.e.y) >= e.r + f.e.r) continue;
+      f.hits++; f.last = e;
+      hit(e, f.vx, f.vy, 1, { bowl: f.bowl - 1 });
+    }
+  }
+}
+
 const broom = {
   down(G, x, y) {
     if (ready()) { G.queued = null; sweepStart(G, x, y); }
@@ -105,12 +132,23 @@ const broom = {
   up(G) {
     if (G.queued) Object.assign(G.queued, { done: true, at: G.t }); else sweepEnd();
   },
-  step: sweepQueued,
+  step(G, dt) {
+    const h = G.hero;
+    if (h.go) {
+      const k = 1 - Math.exp(-dt * 38);
+      h.x += (h.go[0] - h.x) * k; h.y += (h.go[1] - h.y) * k;
+      if (hypot(h.go[0] - h.x, h.go[1] - h.y) < 3) h.go = null;
+    }
+    sweepQueued(G);
+    if (G.trail.length > 1) G.stroke += dt;
+    h.dash = G.trail.length > 1 && G.stroke < TUNE.broom.dash;
+    bowlOver(G);
+  },
 };
 
-/** 把对手往外推 */
+/** 把对手从 h 那里往外推 */
 function pushAway(e, h, force) {
-  const dx = e.x - h.x, dy = e.y - h.y, d = hypot(dx, dy) || 1, f = e.boss ? force * .45 : force;
+  const dx = e.x - h.x, dy = e.y - h.y, d = hypot(dx, dy) || 1, f = e.boss ? force * .6 : force;
   e.kx = dx / d * f; e.ky = dy / d * f; e.st = 0;
 }
 

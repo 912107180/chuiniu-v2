@@ -1,10 +1,10 @@
 // 不开浏览器，直接演一局
 import { WORDS } from '../js/data/words.js';
 import { game } from '../js/core/state.js';
-import { begin, down, move, step, up } from '../js/play/round.js';
+import { begin, down, move, step, stepFx, up } from '../js/play/round.js';
 import { makeFoe } from '../js/play/foes.js';
 
-export { game, down, move, up };
+export { game, down, move, stepFx, up };
 const START = { st: 'one', me: 'broom', nu: 'three', fo: 'bug' };
 
 /** 开一局，清空台上的人，由测试自己摆。hold 留几个候场的，免得一打完就散场 */

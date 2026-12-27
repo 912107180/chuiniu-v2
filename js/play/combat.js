@@ -18,9 +18,9 @@ export const shout = (s, x, y, big) => {
 /** 被说服的客气地离场 */
 export const bowOut = (e, dx) => game.round.flying.push({ e, vx: dx * 50, vy: -20, a: 0, va: 0, l: 1.1, nice: 1 });
 
-/** 打飞一个，(dx, dy) 是飞出去的方向 */
-export function kill(e, dx, dy) {
-  game.round.flying.push({ e, vx: dx * rand(300, 460), vy: dy * 300 - rand(120, 220), a: 0, va: rand(-12, 12), l: .9 });
+/** 打飞一个，(dx, dy) 是飞出去的方向。bowl：飞出去还能撞倒几层后面的 */
+export function kill(e, dx, dy, { bowl = 0 } = {}) {
+  game.round.flying.push({ e, vx: dx * rand(300, 460), vy: dy * 300 - rand(120, 220), a: 0, va: rand(-12, 12), l: .9, bowl, hits: 0 });
   dismiss(e);
 }
 
@@ -45,12 +45,12 @@ function chain(G) {
 }
 const COMBO_TIME = 1.1; // 几秒内打发下一个才算连着
 
-/** 打一下，power 是几点伤害。打发掉了返回 1，否则返回 0 */
-export function hit(e, dx, dy, power) {
+/** 打一下，power 是几点伤害，how 传给 kill。打发掉了返回 1，否则返回 0 */
+export function hit(e, dx, dy, power, how) {
   if (e.dead) return 0;
   e.hp -= power;
   const q = hypot(dx, dy) || 1;
-  if (e.hp <= 0) { kill(e, dx / q, dy / q); return 1; }
+  if (e.hp <= 0) { kill(e, dx / q, dy / q, how); return 1; }
   e.kx = dx / q * (e.boss ? 120 : 210);
   e.ky = dy / q * (e.boss ? 120 : 210);
   e.an = 1; e.st = 0; e.fl = .16;

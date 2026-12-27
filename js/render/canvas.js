@@ -24,7 +24,7 @@ new ResizeObserver(() => {
   if (G && game.mode === 'play') {
     const fx = game.stage.w / old.w, fy = game.stage.h / old.h;
     for (const e of [...G.foes, G.hero]) { e.x *= fx; e.y *= fy; }
-    G.hero.jump = null; G.hero.z = 0;
+    G.hero.jump = null; G.hero.go = null; G.hero.z = 0;
   }
 }).observe($('box'));
 

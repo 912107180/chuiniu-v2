@@ -1,6 +1,6 @@
 // 四种打法画在台上的样子
-import { TAU } from '../core/util.js';
-import { level } from '../core/sentence.js';
+import { hypot } from '../core/util.js';
+import { level, on } from '../core/sentence.js';
 import { TUNE, roarReach } from '../play/methods.js';
 import { K, RD, W, X, Y, oval, ring, shape, text } from './canvas.js';
 
@@ -17,15 +17,9 @@ function streak(points, width, alpha, ink) {
 /** ink 是线条颜色：平时用墨色，闭着眼时台上全黑，用白色 */
 export const drawMethod = {
   broom(G, t, ink) {
-    const width = TUNE.broom.width(), l = level('broom');
-    if (G.trail.length) streak(G.trail, width, .75, ink);
-    for (const f of G.fx) if (f.k === 's') streak(f.p, f.w, .75 * f.l / f.m, ink);
-    if (!G.ptr.d || !G.trail.length) return;
-    X.save(); X.translate(G.ptr.x, G.ptr.y); X.lineWidth = 4; X.strokeStyle = K;
-    if (l === 0) { shape('M-7 0 L-5 40 L5 40 L7 0Z', '#8a5a34', K); oval(0, -14, 30, 26, '#2f7d59', K); }
-    else if (l === 2) { X.lineWidth = 6; X.beginPath(); X.moveTo(0, -10); X.lineTo(16, 40); X.stroke(); }
-    else { X.lineWidth = 7; X.beginPath(); X.moveTo(4, 4); X.lineTo(26, 48); X.stroke(); X.lineWidth = 4; shape('M-20 -14 L14 -22 L12 6 L-2 10Z', Y, K); }
-    X.restore();
+    if (G.trail.length) streak(G.trail, TUNE.broom.width(), .4, ink);
+    for (const f of G.fx) if (f.k === 's') streak(f.p, f.w, .4 * f.l / f.m, ink);
+    drawBroom(G, ink);
   },
   roar(G, t, ink) {
     const h = G.hero;
@@ -49,3 +43,43 @@ export const drawMethod = {
     for (const e of G.foes) if (e.deaf) text('不听不听', e.x, e.y - 34, 16);
   },
 };
+/** 扫帚要不要握在左边 */
+export const broomLeft = G => G.ptr.d && G.aim && G.ptr.x < G.hero.x - 6;
+
+function line(x0, y0, x1, y1, color, width) {
+  X.strokeStyle = color; X.lineWidth = width; X.beginPath(); X.moveTo(x0, y0); X.lineTo(x1, y1); X.stroke();
+}
+
+/** 扫帚一直握在手里：柄从手连到扫帚头，头跟着手指；没在扫就举着 */
+function drawBroom(G, ink) {
+  const h = G.hero, l = level('broom'), using = G.ptr.d && !(on('one') && G.cd > 0);
+  const hx = h.x + (broomLeft(G) ? -25 : 25), hy = h.y - 6;
+  let dx = using ? G.ptr.x - hx : 14, dy = using ? G.ptr.y - hy : -40, d = hypot(dx, dy);
+  if (d < 34) { // 手指离得太近，也留出一截
+    const u = using && G.aim ? G.aim : d > 1 ? [dx / d, dy / d] : [0, -1];
+    dx = u[0] * 34; dy = u[1] * 34; d = hypot(dx, dy) || 1;
+  }
+  const ux = dx / d, uy = dy / d, x = hx + dx, y = hy + dy, bx = hx - ux * 16, by = hy - uy * 16;
+  X.save(); X.lineCap = X.lineJoin = 'round';
+  if (l === 0) { // 大树
+    line(bx, by, x, y, K, 18); line(bx, by, x, y, '#8a5a34', 10);
+    X.lineWidth = 4; oval(x, y, 30, 26, '#2f7d59', K);
+  } else if (l === 2) { // 筷子
+    line(bx, by, x, y, ink, 8); line(bx, by, x, y, '#d9a05b', 3.5);
+  } else {
+    line(bx, by, x - ux * 12, y - uy * 12, ink, 7);
+    X.save(); X.translate(x - ux * 12, y - uy * 12); X.rotate(Math.atan2(uy, ux) + Math.PI / 2);
+    broomHead();
+    X.restore();
+  }
+  X.lineWidth = 3.5; oval(hx, hy, 6, 5.5, '#ffe2c2', K);
+  X.restore();
+}
+/** 扫帚头，朝上，原点在扎口的地方 */
+export function broomHead() {
+  X.lineWidth = 4; shape('M-8 4 L-18 -28 L18 -28 L8 4Z', Y, K);
+  X.strokeStyle = K; X.lineWidth = 2.5; X.beginPath();
+  for (const q of [-8, 0, 8]) { X.moveTo(q, -26); X.lineTo(q * .5, 0); }
+  X.stroke();
+}
+

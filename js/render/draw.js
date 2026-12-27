@@ -7,7 +7,7 @@ import { itching, roarReach, TUNE } from '../play/methods.js';
 import { K, RD, W, X, Y, oval, ring, shape, text } from './canvas.js';
 import { drawCow, drawFoe, drawGranny, drawHero } from './actors.js';
 import { drawCurtain, drawScene } from './scene.js';
-import { drawMethod } from './methods.js';
+import { broomLeft, drawMethod } from './methods.js';
 
 /* ---------- 镜头：喝醉了会晃，倒立着会翻 ---------- */
 export const tilt = () => (game.mode !== 'play' || !game.round ? 0
@@ -128,6 +128,7 @@ function drawPerformer(G, t, dark, talking) {
   if (m === 'roar') mouth = G.charge > 0 ? .05 : G.fx.some(f => f.k === 'r') ? 1 : .25;
   if (talking) mouth = .3 + Math.abs(Math.sin(t * 16)) * .7;
   X.save();
+  if (m === 'broom' && broomLeft(G)) { X.translate(p.x, 0); X.scale(-1, 1); X.translate(-p.x, 0); }
   if (G.sore > 0) { X.translate(Math.sin(t * 55) * 2.5, 6); mouth = .9; } // 疼得直哆嗦
   if (m === 'roar' && G.charge > 0) { // 憋气鼓起来
     const f = clamp(G.charge / TUNE.roar.full(), 0, 1);

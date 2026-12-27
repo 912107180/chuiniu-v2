@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { down, game, put, run, stage, up } from './helper.mjs';
+import { down, game, put, run, stage, stepFx, up } from './helper.mjs';
 
 test('屁股：坐空了会愣住，而且没有落地保护', () => {
   const G = stage({ st: 'drunk', me: 'butt' });
@@ -74,11 +74,26 @@ test('一声吼：歇手时按住，歇完自动开始憋', () => {
   G.cd = .3; down(10, 10); run(.2); assert.equal(G.charge, 0); run(.4); assert.ok(G.charge > .2);
 });
 
-test('扫帚：扫的时候人站着不动，没倒的顺着被扫远', () => {
-  const G = stage({ st: 'drunk', me: 'broom', fo: 'goose' }), h = G.hero, x = h.x, y = h.y, e = put(G, 120, 150);
-  swipe(60, 150, 220, 150); run(.6);
-  assert.deepEqual([h.x, h.y], [x, y]);
-  assert.ok(!e.dead && e.x > 180, `扫到了 ${e.x}`);
+test('扫帚：人跟着扫帚冲过去，一下能扫倒大鹅', () => {
+  const G = stage({ st: 'drunk', me: 'broom', fo: 'goose' }), h = G.hero, e = put(G, 120, 250);
+  swipe(60, 250, 220, 250); run(.3);
+  assert.ok(Math.abs(h.x - (220 - 36)) < 5 && Math.abs(h.y - 250) < 5, `人在 ${h.x}, ${h.y}`);
+  assert.ok(e.dead);
+});
+test('扫帚：扫飞的撞倒后面的，没扫到的也会倒', () => {
+  const G = stage({ st: 'drunk', me: 'broom' });
+  Object.assign(G.hero, { x: 40, y: 200 });
+  put(G, 100, 200);
+  const behind = Array.from({ length: 24 }, (_, i) => put(G, 170 + (i % 8) * 16, 170 + (i >> 3) * 20, { stn: 0 })); // 发愣的撞不倒
+  swipe(70, 200, 110, 200);
+  assert.ok(behind.every(e => !e.dead), '扫帚本身够不着');
+  for (let i = 0; i < 40; i++) { run(1 / 60); stepFx(1 / 60); }
+  assert.ok(behind.some(e => e.dead), '应该被撞倒几个');
+});
+test('扫帚：收笔时震开落脚处的对手，而且一小会儿碰不着', () => {
+  const G = stage({ st: 'drunk', me: 'broom', fo: 'wolf' }), e = put(G, 190, 330);
+  swipe(60, 250, 220, 250);
+  assert.ok(!e.dead && e.ky > 0 && G.hero.safe > 0);
 });
 
 test('一声吼：憋气不影响对手，照样逼近', () => {
