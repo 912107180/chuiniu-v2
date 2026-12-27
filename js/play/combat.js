@@ -2,7 +2,7 @@
 import { calm, hypot, rand } from '../core/util.js';
 import { COMBOS } from '../data/words.js';
 import { game } from '../core/state.js';
-import { level } from '../core/sentence.js';
+import { level, raided, told } from '../core/sentence.js';
 import { save } from '../core/store.js';
 import { clap, muted, pop, tone } from '../core/audio.js';
 import { emit } from '../core/bus.js';
@@ -30,7 +30,8 @@ export function kill(e, dx, dy, { bowl = 0, flat = false } = {}) {
 export function dismiss(e) {
   const G = game.round;
   e.dead = 1; G.out++; chain(G); pop(Math.min(G.combo, 24) * 26);
-  if (e.raid) { G.slow = .8; G.freeze = .12; G.cheer = 1.6; shout('踢馆的服了！', G.hero.x, G.hero.y - 98, 1); clap(); }
+  if (e.raid) { G.slow = .8; G.freeze = .12; G.cheer = 1.6; shout((raided()?.who ?? '踢馆的') + '服了！', G.hero.x, G.hero.y - 98, 1); clap(); }
+  if (told('power')) shockwave(e);
   const maxGen = level('split') === 2 ? 2 : level('split') === 1 ? 1 : 0;
   if (e.gen < maxGen && !e.boss) for (const s of [-1, 1]) {
     const c = makeFoe(0, e.x + s * 14, e.y, { gen: e.gen + 1, z: Math.pow(.72, e.gen + 1), stn: .45 });
@@ -69,6 +70,26 @@ export function applaud(n) {
   if (!calm) G.shake = Math.max(G.shake, n >= 8 ? 9 : 6);
   shout(`一招${n}个！`, G.hero.x, G.hero.y - 98, 1);
   clap();
+}
+
+/** 力气大：打发一个，旁边的也震开 */
+function shockwave(e) {
+  const G = game.round;
+  for (const o of G.foes) {
+    const dx = o.x - e.x, dy = o.y - e.y, d = hypot(dx, dy);
+    if (o.dead || !d || d > 85 || o.boss) continue;
+    o.kx += dx / d * 260; o.ky += dy / d * 260; o.st = 0;
+  }
+  G.fx.push({ k: 'r', x: e.x, y: e.y, r: 80, l: .2, m: .2 });
+}
+
+/** 挨了一下：说过自己硬，就先硬挨；不然丢脸 */
+export function hurt(why) {
+  const G = game.round;
+  if (G.inv > 0) return;
+  if (G.iron <= 0) return loseFace(why);
+  G.iron--; G.inv = 1;
+  shout('当！没事', G.hero.x, G.hero.y - 60, 1); tone(1100, .4, .16, 'square', 900);
 }
 
 export function loseFace(why) {

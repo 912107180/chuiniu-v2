@@ -30,6 +30,6 @@ for (const name of ['pointerup', 'pointercancel']) canvas.addEventListener(name,
 });
 addEventListener('keydown', e => {
   if (!game.round?.ask) return;
-  if (e.key === '1') reply(0);
-  if (e.key === '2') reply(2);
+  if ('123'.includes(e.key)) reply(e.key - 1);
+  if (e.key === '4') reply(-1);
 });

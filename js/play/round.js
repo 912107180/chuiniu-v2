@@ -2,22 +2,19 @@
 import { calm, clamp, hypot, rand } from '../core/util.js';
 import { BOSSES, RAID, TIERS, WORDS } from '../data/words.js';
 import { game } from '../core/state.js';
-import { count, foeKind, inSlot, level, method, on, pay, raided, wordMult } from '../core/sentence.js';
+import { count, inSlot, level, on, pay, raided, told, wordMult } from '../core/sentence.js';
 import { save } from '../core/store.js';
 import { clap, hiss, startAudio, tone } from '../core/audio.js';
 import { emit } from '../core/bus.js';
-import { KING, PLAIN, extra, sendRaider, spawn, steer } from './foes.js';
-import { applaud, loseFace, shout } from './combat.js';
+import { PLAIN, callKing, extra, sendRaider, spawn, steer } from './foes.js';
+import { applaud, hurt, loseFace, shout } from './combat.js';
 import { current, ready } from './methods.js';
 import { heckle } from './heckle.js';
+import { bend, stepFacts } from './facts.js';
 
 export const maxFace = () => (level('frail') >= 1 ? 1 : 3);
-/** 对手走多快：顶住的质疑越狠越快，踢馆那份只在大块头还站着时算 */
-function speed() {
-  let k = 1;
-  for (const w of game.words) if (w.l === 2 && (w.tier !== RAID || game.round.foes.some(e => e.raid))) k *= TIERS[w.tier ?? 0].speed;
-  return Math.min(1.9, Math.min(1.25, k) * (level('quick') === 2 ? 1.75 : level('quick') === 1 ? 1.38 : 1));
-}
+/** 对手走多快：踢馆点名的领头还站着时更快，到了月亮上慢半拍 */
+const speed = () => Math.min(1.9, (game.round.foes.some(e => e.raid) ? TIERS[RAID].speed : 1) * (level('quick') === 2 ? 1.75 : level('quick') === 1 ? 1.38 : 1)) * (told('space') ? .78 : 1);
 const NOODLE_TIME = 7; // 面几秒会坨
 
 export function begin() {
@@ -31,7 +28,8 @@ export function begin() {
     out: 0, total: 0, spawnIn: .9,         // 打发了几个、一共几个、几秒后再上人
     face: maxFace(), inv: 0, by: '',       // 面子、丢脸后的无敌时间、栽在谁手里
     cd: 0, stun: 0, sore: 0,               // 歇手、发愣、屁股疼
-    asked: new Set(), ask: null,           // 被质问过的词、正在被质问的词
+    asks: 0, ask: null,                    // 被质疑过几回、正在问的这一回
+    iron: told('iron'), tick: {}, strike: null, quake: 0, // 还能硬挨几下、各种变化的倒计时、雷要劈哪、山还晃几秒
     ate: [NOODLE_TIME, NOODLE_TIME],       // 两碗面各剩几秒
     // 扫帚：go 往哪冲，dash 正在冲、碰不着；屁股：big 下一坐更大，squash 刚落地还扁几秒
     hero: { x: H.w / 2, y: H.h * .62, z: 0, jump: null, next: null, safe: 0, go: null, dash: false, big: false, squash: 0 },
@@ -44,20 +42,18 @@ export function begin() {
     freeze: 0,                             // 打中一片时，台上停住几秒
     fx: [], texts: [], cheer: 0, shake: 0, slow: 0, hint: 2.6,
   };
-  addFoes(count() + game.words.reduce((n, w) => n + extra(w), 0));
+  addFoes(count() + game.facts.reduce((n, f) => n + extra(f), 0));
   if (raided()) sendRaider(game.round.queue.length >> 1);
   emit('begin');
   tone(330, .18, .1); tone(494, .25, .1, 'triangle', 0, 0, .14);
 }
 
-/** 狼王、太阳混进候场队列里 */
+/** 排队候场，领头的混在中间 */
 export function addFoes(n) {
   const G = game.round;
   for (let i = 0; i < n; i++) G.queue.push(PLAIN);
   G.total += n;
-  if (level(foeKind()) === 2 && (foeKind() === 'wolf' || foeKind() === 'moon') && !G.boss) {
-    G.boss = 1; G.queue.splice(G.queue.length >> 1, 0, KING); G.total++;
-  }
+  callKing(G.queue.length >> 1);
 }
 
 export const bowl = i => ({ x: i ? game.stage.w - 52 : 52, y: game.stage.h - 86 });
@@ -113,13 +109,15 @@ export function step(dt) {
   }
 
   M.step?.(G, dt);
+  stepFacts(G, dt);
+  if (game.mode !== 'play') return;
   if (!stepFoes(G, dt, fdt, M)) return;
   G.foes = G.foes.filter(e => !e.dead);
 
   if (!G.queue.length && !G.foes.length) return end(true);
-  const k = G.out / G.total, marks = G.total <= 3 ? [.3] : G.total <= 30 ? [.28, .66] : [.2, .48, .76];
+  const k = G.out / G.total, marks = G.total <= 3 ? [.3, .6] : G.total <= 30 ? [.2, .45, .7] : [.12, .3, .5, .7];
   const busy = h.jump || G.trail.length > 1 || G.charge > 0; // 一招使到一半不打断
-  if (G.asked.size < marks.length && k >= marks[G.asked.size] && !busy) heckle();
+  if (G.asks < marks.length && k >= marks[G.asks] && !busy) heckle();
 }
 
 /** 对手挨个走一步。这一局中途结束了就返回 false */
@@ -134,6 +132,7 @@ function stepFoes(G, dt, fdt, M) {
     let dx = T.x - e.x, dy = T.y - e.y, d = hypot(dx, dy) || 1;
     const ux = dx / d, uy = dy / d, go = steer(e, ux, uy, d, fdt);
     M.sway?.(G, e, go, ux, uy, d, forGran);
+    bend(e, go, ux, uy, d, forGran);
 
     if (M.talkTo?.(G, e, dt, fdt, go, talking)) {
       if (e.tk >= 1) { M.won(G, e); served++; continue; }
@@ -141,7 +140,8 @@ function stepFoes(G, dt, fdt, M) {
 
     e.x += (ux * go.v + go.sx) * fdt + e.kx * dt;
     e.y += (uy * go.v + go.sy) * fdt + e.ky * dt;
-    e.kx *= Math.exp(-dt * 5); e.ky *= Math.exp(-dt * 5);
+    const grip = Math.exp(-dt * (told('snow') || told('space') ? 2 : 5)); // 地滑，刹不住
+    e.kx *= grip; e.ky *= grip;
     if (on('drunk')) e.x += Math.sin(G.t * 1.5 + e.ph) * 24 * dt;
 
     // 随机抽几个邻居互相挤开，省得两两都算
@@ -159,7 +159,7 @@ function stepFoes(G, dt, fdt, M) {
         const why = blame(e, forGran);
         if (!e.boss) { e.dead = 1; G.out++; G.fx.push({ k: 'r', x: e.x, y: e.y, r: 34, l: .25, m: .25 }); }
         else { e.kx = -ux * 380; e.ky = -uy * 380; }
-        loseFace(why);
+        hurt(why);
         if (game.mode !== 'play') return false;
       } else { e.kx = -ux * 230; e.ky = -uy * 230; }
     }
@@ -180,7 +180,7 @@ function stepFoes(G, dt, fdt, M) {
 /** “你被一只大鹅拧了” */
 function blame(e, forGran) {
   const d = WORDS[e.k];
-  const who = e.boss ? (e.raid ? '踢馆的' : '') + BOSSES[e.k] : (d.u === '个' ? '一个' : '一只') + (level(e.k) === 0 ? d.a : d.t);
+  const who = e.boss ? BOSSES[e.k] : (d.u === '个' ? '一个' : '一只') + (level(e.k) === 0 ? d.a : d.t);
   return (forGran ? '奶奶' : '你') + '被' + who + { moon: '砸中了', bug: '叮了', goose: '拧了', wolf: '咬了' }[e.k];
 }
 
@@ -193,7 +193,7 @@ export function stepFx(dt) {
   G.texts = G.texts.filter(t => t.l > 0);
   for (const f of G.flying) {
     f.l -= dt; f.e.x += f.vx * dt; f.e.y += f.vy * dt;
-    if (!f.nice && !f.flat) f.vy += 700 * dt;
+    if (!f.nice && !f.flat) f.vy += (told('space') ? 60 : 700) * dt;
     f.a += f.va * dt;
   }
   G.flying = G.flying.filter(f => f.l > 0);
@@ -229,7 +229,11 @@ function pickEncores() {
 
 /** 把加码的词接到这句话上，再演一遍 */
 export function encore(id) {
-  if (WORDS[id].s === 'nu') game.words = game.words.filter(w => WORDS[w.id].s !== 'nu');
+  if (WORDS[id].s === 'nu') {
+    const old = inSlot('nu')[0];
+    game.words = game.words.filter(w => w !== old);
+    game.facts = game.facts.filter(f => f.of !== old.id); // 把旧数量说大的那句，跟着旧数量一起没了
+  }
   game.words.push({ id, l: 1 });
   game.st.up++;
   begin();
@@ -237,6 +241,7 @@ export function encore(id) {
 /** 原话再讲一遍 */
 export function retry() {
   game.st.re++;
-  game.words.forEach(w => { w.l = 1; w.tier = 0; });
+  game.words.forEach(w => { w.l = 1; w.asked = false; });
+  game.facts = [];
   begin();
 }

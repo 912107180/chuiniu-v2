@@ -1,8 +1,9 @@
 // 演的时候：面子、剩余、提示、质问
-import { $, fmt, pick } from '../core/util.js';
-import { HECKLERS, RAID, TIERS, WORDS } from '../data/words.js';
+import { $, fmt } from '../core/util.js';
+import { RAID, TIERS, WORDS } from '../data/words.js';
+import { DIRS, FACTS } from '../data/facts.js';
 import { game } from '../core/state.js';
-import { foeKind, method } from '../core/sentence.js';
+import { factMult, method, unit, wordMult } from '../core/sentence.js';
 import { listen } from '../core/bus.js';
 import { maxFace } from '../play/round.js';
 import { reply } from '../play/heckle.js';
@@ -25,16 +26,25 @@ listen('begin', () => {
   renderSentence(); showHud();
 });
 listen('answered', () => { $('pan').hidden = true; });
-listen('ask', ({ id, tier }) => {
-  const d = WORDS[id], cut = (d.am ?? 1) / d.m, unit = WORDS[foeKind()].u, T = TIERS[tier];
-  const cost = [d.bt, T.x, T.face && maxFace() > 1 ? `先补${T.face}点面子` : ''].filter(Boolean).join('。');
+/** 改口之后怎么说、赏钱还剩几成 */
+function backDown(x) {
+  const id = x.k ? x.of : x.id;
+  if (!id) return ['这句当我没说', 1 / factMult(x)];
+  const d = WORDS[id];
+  return [`“${d.a}${d.s === 'nu' ? unit() : ''}”`, (d.am ?? 1) / wordMult(game.words.find(w => w.id === id))];
+}
+listen('ask', ({ x, tier, who, q, answers }) => {
+  const T = TIERS[tier], [back, cut] = backDown(x);
   $('hint').hidden = true; $('pan').hidden = false;
-  $('pan').innerHTML = `<div id="bar"><div></div></div><p class="tier${tier > 1 ? ' hot' : ''}">${'★'.repeat(tier + 1)} ${T.t}${tier === RAID ? '！能过，但得拼一把' : ''}</p>`
-    + `<h2>${pick(HECKLERS)}：“${d.q}”</h2><div class="g" style="grid-template-columns:repeat(2,minmax(0,1fr))">`
-    + `<button id="a0"><b>改口</b><i>赏钱 ×${fmt(+cut.toFixed(2)) || '0.2'}</i><small>“${d.a}${d.s === 'nu' ? unit : ''}”。会变简单</small></button>`
-    + `<button id="a1" class="on"><b>嘴硬</b><i>赏钱 ×${fmt(d.n * T.m)}</i><small>“${d.b}${d.s === 'nu' && id !== 'three' ? unit : ''}”。${cost}</small></button></div>`;
+  $('pan').innerHTML = `<div id="bar"><div></div></div><p class="tier${tier > 1 ? ' hot' : ''}">${'★'.repeat(tier + 1)} ${T.t}：${T.x}</p>`
+    + `<h2 class="ask">${who}：${q}</h2><div class="g one">`
+    + answers.map((a, d) => `<button data-d="${d}" ${a.no ? 'disabled' : ''}><b>${tier === RAID ? '都对！' : ''}${a.t}</b><i>赏钱 ×${fmt(DIRS[d].m * T.m)}</i>`
+      + `<small><u>${DIRS[d].t}</u>${a.no ?? (a.of ? WORDS[a.of].bt : FACTS[a.k].tip)}</small></button>`).join('')
+    + `</div><button id="undo">改口：${back}　赏钱 ×${+cut.toFixed(2)}</button>`;
+  $('pan').scrollTop = 0;
   guard();
-  $('a0').onclick = () => reply(0); $('a1').onclick = () => reply(2);
+  $('pan').querySelectorAll('[data-d]').forEach(b => { b.onclick = () => reply(+b.dataset.d); });
+  $('undo').onclick = () => reply(-1);
 });
 
 /** 每一帧更新的界面：质问倒计时、提示到点收起 */

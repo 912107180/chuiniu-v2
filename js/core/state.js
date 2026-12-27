@@ -3,7 +3,8 @@ import { load } from './store.js';
 
 export const game = {
   mode: 'talk',      // talk 拼句子 | play 演 | win 圆上 | lose 吹破
-  words: [],         // 这句话用到的词：{ id, l, tier }，l = 0 改口 | 1 原话 | 2 嘴硬，tier 嘴硬时顶住的是哪一档质疑
+  words: [],         // 开头那句话用到的词：{ id, l, asked }，l = 0 改口 | 1 原话 | 2 说得更大，asked 被问过了
+  facts: [],         // 后来为了圆谎补的话：{ k 台上的变化, t 台词, d 方向, tier 顶住的是哪一档, asked, of 把哪个词说大的, who 踢馆的是谁 }
   slot: 0,           // 正在选第几个空
   round: null,       // 正在演的这一局，见 play/round.js 的 begin()
   ending: null,      // 收场信息

@@ -1,14 +1,14 @@
 // 对手：造出来、放上台、怎么走
 import { TAU, clamp, rand } from '../core/util.js';
-import { RAID, TIERS, WORDS } from '../data/words.js';
+import { BOSSES, RAID, TIERS, WORDS } from '../data/words.js';
 import { game } from '../core/state.js';
-import { count, foeKind, inSlot, level, on } from '../core/sentence.js';
+import { count, foeKind, inSlot, level, on, raided, told } from '../core/sentence.js';
 import { tone } from '../core/audio.js';
 import { emit } from '../core/bus.js';
 import { shout } from './combat.js';
 
 const RADIUS = { wolf: 17, goose: 16, moon: 21, bug: 9 };
-/** 候场队列里的三种：普通的、狼王或太阳、踢馆的大块头 */
+/** 候场队列里的三种：普通的、领头的、踢馆的点名要看的领头 */
 export const PLAIN = 0, KING = 1, RAIDER = 2;
 
 /** 造一个对手。boss 见上面三种，o.gen 第几代分裂，o.z 额外缩放，o.stn 出场发愣几秒 */
@@ -24,11 +24,15 @@ export function makeFoe(boss, x, y, o = {}) {
   let hp = k === 'goose' && level('goose') ? 2 : 1;
   if (huge) hp += 2;
   if (ox) hp += 1;
+  const arm = !boss && !o.gen && told('armor') > 0 && (count() < 60 || Math.random() < .4); // 人太多时只有一部分披甲，不然打不完
+  if (arm) hp += 2;
   if (boss) hp = boss === RAIDER ? TIERS[RAID].hp : 6;
   if (o.gen) hp = 1;
 
   return {
     k, x, y, z, r: RADIUS[k] * z, hp, m: hp, boss, raid: boss === RAIDER, gen: o.gen || 0, stn: o.stn || 0,
+    arm, z0: z, r0: RADIUS[k] * z, // 披着铁甲；成精变大之前的大小
+    slip: 0, lift: 0, lz: 0,       // 摔倒还剩几秒、被飞船照得飘多高、几秒之后才能再被光扫到
     t: 0, ph: rand(0, TAU),   // 活了多久、晃动相位
     st: 0, an: 0,             // 狼的扑击阶段、鹅有没有生气
     kx: 0, ky: 0,             // 被打退的速度
@@ -51,7 +55,8 @@ const FAIR_GAP = 130;
 /** 从候场队列里放一批上台 */
 export function spawn() {
   const G = game.round, H = game.stage, k = foeKind();
-  const group = G.total >= 40 ? 4 : 1, many = group > 1;
+  const flank = told('pack') > 0 && G.hero.x > FAIR_GAP && G.hero.x < H.w - FAIR_GAP; // 两边包抄，主角贴边时不来，免得躲不开
+  const group = G.total >= 40 ? 4 : flank ? 2 : 1, many = group > 1;
   const side = pickSide(G, H), by = rand(H.h * .36, H.h - 80), bx = rand(40, H.w - 40);
   for (let i = 0; i < group && G.queue.length; i++) {
     const boss = G.queue.shift();
@@ -60,21 +65,28 @@ export function spawn() {
       x = clamp(bx + rand(-60, 60) * many, 20, H.w - 20);
       y = -30 - rand(0, 50) * many;
     } else {
-      x = (side < 0 ? -24 : H.w + 24) + side * rand(0, 46) * many;
+      const from = flank && i % 2 ? -side : side;
+      x = (from < 0 ? -24 : H.w + 24) + from * rand(0, 46) * many;
       y = by + rand(-46, 46) * many;
       if (k === 'bug' && Math.random() < .4) { x = bx + rand(-30, 30); y = -20; }
     }
     G.foes.push(makeFoe(boss, x, y));
     if (boss === RAIDER) {
-      shout('踢馆的来了！', clamp(x, 120, H.w - 120), clamp(y, 90, H.h - 90), 1);
+      shout(BOSSES[k] + '来了！', clamp(x, 120, H.w - 120), clamp(y, 90, H.h - 90), 1);
       tone(120, .6, .25, 'sawtooth', 60);
-      G.hint = 2.6; emit('hint', '放倒大块头，全场就泄气');
+      G.hint = 2.6; emit('hint', `放倒${BOSSES[k]}，给${raided()?.who ?? '他'}看看`);
     }
   }
   G.spawnIn = (G.total <= 3 ? 1.9 : G.total <= 30 ? 1.12 : .3) * group;
 }
 
-/** 踢馆的要来：候场或台上已经有大块头，就让它来踢；没有就新来一个，排在第 at 个 */
+/** 狼王、太阳、舰队领头的：说到了才来，一局只来一个，排在第 at 个 */
+export function callKing(at = 0) {
+  const G = game.round, k = foeKind();
+  if (G.boss || !(told('fleet') || (level(k) === 2 && (k === 'wolf' || k === 'moon')))) return;
+  G.boss = 1; G.queue.splice(at, 0, KING); G.total++;
+}
+/** 踢馆的点名要看领头的：候场或台上已经有大块头，就是它；没有就新来一个，排在第 at 个 */
 export function sendRaider(at = 0) {
   const G = game.round, i = G.queue.indexOf(KING), king = G.foes.find(e => e.boss);
   if (i >= 0) G.queue[i] = RAIDER;
@@ -82,10 +94,10 @@ export function sendRaider(at = 0) {
   else { G.queue.splice(at, 0, RAIDER); G.total++; }
   G.boss = 1;
 }
-/** 嘴硬顶住这一档质疑，要多来几个 */
-export function extra(w) {
-  const { add } = TIERS[w.tier ?? 0];
-  return w.l === 2 && add ? Math.max(1, Math.round(WORDS[inSlot('nu')[0].id].c[1] * add)) : 0;
+/** 补的这句话要多来几个对手 */
+export function extra(f) {
+  const share = { pack: .25, fleet: .3 }[f.k];
+  return share ? Math.max(2, Math.round(WORDS[inSlot('nu')[0].id].c[1] * share)) : 0;
 }
 
 /** 每种对手的走法：返回朝目标的速度 v 和额外的侧向速度 sx, sy */

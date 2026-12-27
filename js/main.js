@@ -5,7 +5,7 @@ import { game } from './core/state.js';
 import { level, pay } from './core/sentence.js';
 import { muted, startAudio, toggleMute } from './core/audio.js';
 import { begin, down, move, step, stepFx, up } from './play/round.js';
-import { change, reply } from './play/heckle.js';
+import { change, heckle, reply } from './play/heckle.js';
 import { draw } from './render/draw.js';
 import { grow } from './render/tavern.js';
 import { listen } from './core/bus.js';
@@ -26,7 +26,7 @@ function loop(now) {
     const G = game.round;
     if (G.ask) {                       // 被质问时台上停住
       G.ask.l -= dt; tickHud();
-      if (G.ask.l <= 0) reply(0);
+      if (G.ask.l <= 0) reply(-1);
     } else if (G.freeze > 0) {
       G.freeze -= dt;
     } else {
@@ -45,4 +45,4 @@ showMute(); showCoins(); compose();
 requestAnimationFrame(loop);
 
 /** 控制台调试入口 */
-window.CN = { game, WORDS, begin, step, down, move, up, change, reply, level, pay };
+window.CN = { game, WORDS, begin, step, down, move, up, change, heckle, reply, level, pay };

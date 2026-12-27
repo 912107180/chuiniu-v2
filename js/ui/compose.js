@@ -11,7 +11,7 @@ export const showCoins = () => { $('coin').textContent = `攒了 ${fmt(game.coin
 
 /** 清空，重新开始拼 */
 export function fresh() {
-  Object.assign(game, { words: [], slot: 0, mode: 'talk', round: null, ending: null });
+  Object.assign(game, { words: [], facts: [], slot: 0, mode: 'talk', round: null, ending: null });
   showCoins(); compose();
 }
 

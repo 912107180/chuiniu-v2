@@ -16,13 +16,16 @@ node tools/serve.mjs
 
 | 位置 | 内容 |
 |---|---|
-| `js/data/words.js` | 词库、酒客、名号。加新词先改这里 |
+| `js/data/words.js` | 词库、开头那些词的三种圆法、四档质疑、酒客、名号。加新词先改这里 |
+| `js/data/facts.js` | 圆谎编出来的说法：台词、下一问、往哪编。加新说法改这里 |
 | `js/play/methods.js` | 四种打法，数值都在开头的 `TUNE` 表 |
 | `js/play/foes.js` | 对手怎么走 |
 | `js/play/combat.js` | 打中、打飞、丢脸 |
 | `js/play/round.js` | 一局戏的流程 |
-| `js/play/heckle.js` | 质问、改口、嘴硬 |
+| `js/play/heckle.js` | 质问、三个方向圆谎、改口 |
+| `js/play/facts.js` | 编出来的说法在台上怎么起作用，数值都在开头的 `FX` 表 |
 | `js/render/` | 画面 |
+| `js/render/facts.js` | 编出来的说法怎么画：飞船、月亮、铁甲、光之巨人 |
 | `js/render/tavern.js` | 拼句和收场的画面，选了什么就画什么 |
 | `js/ui/` | 面板、按钮、吹牛录 |
 | `js/core/` | 状态、存档、声音、工具 |
@@ -65,4 +68,4 @@ git show 97778f0:chuiniu_v2.html > chuiniu_v2.html
 npm test
 ```
 
-大字用的 `assets/zcool-kuaile-subset.woff2` 是裁剪过的，只有 500 多个字，清单在 `tests/font-chars.txt`。写了清单外的字，测试会报出来。
+大字用的 `assets/zcool-kuaile-subset.woff2` 是裁剪过的，只有不到 700 个字，清单在 `tests/font-chars.txt`。写了清单外的字，测试会报出来。

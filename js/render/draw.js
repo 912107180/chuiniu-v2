@@ -1,14 +1,15 @@
 // 每一帧怎么画
 import { TAU, calm, clamp, rand } from '../core/util.js';
-import { RAID } from '../data/words.js';
+import { BOSSES, RAID } from '../data/words.js';
 import { game } from '../core/state.js';
-import { level, method, on } from '../core/sentence.js';
+import { level, method, on, told } from '../core/sentence.js';
 import { bowl, granny } from '../play/round.js';
 import { itching, TUNE } from '../play/methods.js';
 import { K, RD, W, X, Y, oval, ring, text } from './canvas.js';
 import { drawBowlBody, drawCow, drawFoe, drawGranny, drawHero } from './actors.js';
 import { drawCurtain, drawScene } from './scene.js';
 import { broomLeft, drawMethod } from './methods.js';
+import { drawFront, drawGear } from './facts.js';
 import { cowSize, drawTavern } from './tavern.js';
 
 /* ---------- 镜头：喝醉了会晃，倒立着会翻 ---------- */
@@ -35,8 +36,9 @@ function drawPlay(t) {
   if (on('noodle')) for (let i = 0; i < level('noodle'); i++) drawBowl(i, G, t, dark);
   const talking = method() === 'talk' && G.ptr.d;
   drawCast(G, t, dark, talking);
-  if (!dark) for (const e of G.foes) if (e.raid) text('踢馆的', e.x, e.y - e.z * 46 - 10, 20); // 在血条上面
+  if (!dark) for (const e of G.foes) if (e.raid) text(BOSSES[e.k], e.x, e.y - e.z * 46 - 10, 20); // 在血条上面
   drawMethod[method()](G, t, ink, talking);
+  drawFront(G, t);
   for (const f of G.fx) if (f.k === 'r') { // 冲击圈
     const q = f.l / f.m;
     X.strokeStyle = W; X.lineWidth = 14 * q + 2; X.beginPath(); X.arc(f.x, f.y, f.r * (1 - q * q * .8), 0, TAU); X.stroke();
@@ -97,17 +99,23 @@ function drawPerformer(G, t, dark, talking) {
     const f = clamp(G.charge / TUNE.roar.full(), 0, 1);
     X.translate(p.x, p.y); X.scale(1 + f * .35, 1 + f * .15); X.translate(-p.x, -p.y);
   }
-  drawHero(p.x, p.y, p.z, { shut: dark, m: mouth, a: level('frail') === 2 ? .55 : 1, dr: on('drunk'), up: (m === 'butt' && p.jump) || G.sore > 0, sit: G.sore > 0, arm: m === 'broom' });
+  const giant = told('giant') > 0, look = {
+    shut: dark, m: mouth, a: level('frail') === 2 ? .55 : 1, dr: on('drunk'), up: (m === 'butt' && p.jump) || G.sore > 0, sit: G.sore > 0,
+    arm: m === 'broom', strong: told('power') > 0, suit: giant,
+  };
+  if (giant) { X.translate(p.x, p.y + 28); X.scale(1.6, 1.6); X.translate(-p.x, -p.y - 28); }
+  if (told('fist')) for (const s of [-1, 1]) drawHero(p.x + s * (9 + Math.sin(t * 5) * 7), p.y, p.z, { ...look, a: .22 }); // 快得有残影
+  drawHero(p.x, p.y, p.z, look);
+  drawGear(G, t);
   X.restore();
 }
 
-/** 按远近顺序画对手、主角、奶奶 */
+/** 按远近顺序画对手和奶奶，主角最后画，被围住也看得见自己 */
 function drawCast(G, t, dark, talking) {
   const gran = on('gran') ? granny() : null;
-  let heroDone = 0, granDone = !gran;
+  let granDone = !gran;
   for (const e of [...G.foes].sort((a, b) => a.y - b.y)) {
     if (!granDone && e.y > gran.y) { drawGranny(gran.x, gran.y); granDone = 1; }
-    if (!heroDone && e.y > G.hero.y) { drawPerformer(G, t, dark, talking); heroDone = 1; }
     if (dark) {
       if (!(e.pl > 0)) continue;
       const q = e.pl / .75;
@@ -123,7 +131,7 @@ function drawCast(G, t, dark, talking) {
     X.globalAlpha = 1;
   }
   if (!granDone) drawGranny(gran.x, gran.y);
-  if (!heroDone) drawPerformer(G, t, dark, talking);
+  drawPerformer(G, t, dark, talking);
 
   for (const f of G.flying) {
     X.save(); X.translate(f.e.x, f.e.y + (f.flat ? 14 : 0)); X.rotate(f.a);

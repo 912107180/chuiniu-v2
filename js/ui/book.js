@@ -24,7 +24,7 @@ $('book').onclick = () => {
   $('list').innerHTML = recs.length
     ? recs.map((r, i) => `<li><b>${fmt(r.v)} 文</b><button data-c="${i}">复制</button><p>“${r.s}”</p></li>`).join('')
     : '<li><p>还没有圆上过的牛。收钱走人之后，那句话会留在这里。</p></li>';
-  $('stat').textContent = `试玩记录（只存在这台设备）：开讲 ${st.n} 次，圆上 ${st.win} 次；被质问时改口 ${st.soft} 次，嘴硬 ${st.hard} 次；主动加码 ${st.up} 次；不服再讲 ${st.re} 次；踢馆接下 ${st.raid} 次，圆上 ${st.raidWin} 次。`;
+  $('stat').textContent = `试玩记录（只存在这台设备）：开讲 ${st.n} 次，圆上 ${st.win} 次；被质疑时改口 ${st.soft} 次，圆回来 ${st.hard} 次；主动加码 ${st.up} 次；不服再讲 ${st.re} 次；踢馆接下 ${st.raid} 次，圆上 ${st.raidWin} 次。`;
   $('rec').hidden = false; $('rec').scrollTop = 0;
 };
 $('list').onclick = e => {

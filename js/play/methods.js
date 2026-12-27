@@ -7,6 +7,7 @@ import { game } from '../core/state.js';
 import { level, method, on } from '../core/sentence.js';
 import { hiss, tone } from '../core/audio.js';
 import { applaud, bowOut, dismiss, hit, shout } from './combat.js';
+import { big } from './facts.js';
 
 /** 三个数依次对应：改口 | 原话 | 嘴硬 */
 const by = (id, soft, plain, hard) => [soft, plain, hard][level(id)];
@@ -15,8 +16,8 @@ const by = (id, soft, plain, hard) => [soft, plain, hard][level(id)];
 export const TUNE = {
   broom: {
     ink: () => by('broom', 430, 340, 340),   // 一笔能划多长
-    reach: () => by('broom', 46, 22, 7),     // 判定半宽
-    width: () => by('broom', 80, 38, 10),    // 画出来多宽
+    reach: () => by('broom', 46, 22, 7) * big(),  // 判定半宽
+    width: () => by('broom', 80, 38, 10) * big(), // 画出来多宽
     rest: () => (on('one') ? .55 : .1),
     power: 2,
     lead: 36,                                // 人跟在扫帚头后面多远
@@ -30,7 +31,7 @@ export const TUNE = {
     full: () => by('roar', .6, .85, 1.45),   // 憋满要几秒
     best: .27,                               // 憋满后再过几秒，松手就是满堂吼
     leak: .55,                               // 憋满后再过几秒漏气
-    reach: () => by('roar', 260, 200, 200),
+    reach: () => by('roar', 260, 200, 200) * big(),
     bestReach: 1.35, leakReach: .6,          // 满堂吼、漏气时，圈变成几倍
     rest: () => (on('one') ? .75 : .2),
     safe: () => (on('one') ? .85 : .6),      // 吼完几秒碰不着，满堂吼再多 .3 秒
@@ -42,7 +43,7 @@ export const TUNE = {
   },
   butt: {
     air: () => by('butt', .29, .29, .5),     // 滞空几秒
-    reach: () => by('butt', 84, 58, 58) + (game.round.hero.big ? 24 : 0),
+    reach: () => (by('butt', 84, 58, 58) + (game.round.hero.big ? 24 : 0)) * big(),
     flat: .6,                                // 离中心多近（占范围几成）算正中，直接压扁
     grow: 4,                                 // 一次坐到几个，下一坐更大
     squash: .16,                             // 落地时人扁几秒
@@ -51,7 +52,7 @@ export const TUNE = {
     rest: () => (on('one') ? .42 : .03),
   },
   talk: {
-    reach: () => by('talk', 86, 48, 48),
+    reach: () => by('talk', 86, 48, 48) * big(),
     time: () => by('talk', .48, .48, .95),   // 说服一个要几秒
     rest: () => (on('one') ? .4 : 0),
     tooClose: () => 48,                      // 离主角多近就听不进去了

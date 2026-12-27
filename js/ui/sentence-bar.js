@@ -2,7 +2,7 @@
 import { $, fmt } from '../core/util.js';
 import { SLOTS, WORDS } from '../data/words.js';
 import { game } from '../core/state.js';
-import { inSlot, mult, unit, wordText } from '../core/sentence.js';
+import { added, inSlot, mult, saying, unit, wordText } from '../core/sentence.js';
 import { change } from '../play/heckle.js';
 import { compose } from './compose.js';
 
@@ -21,7 +21,10 @@ export function renderSentence() {
   $('say').innerHTML = (game.words.length ? `<em>牛 ×${fmt(mult())}</em>` : '')
     + nowrap('我' + chip('st', '什么状态', 0) + '，') + nowrap(chip('me', '靠什么', 1) + '，')
     + '打发了' + nowrap(chip('nu', '多少', 2) + unit()) + nowrap(chip('fo', '对手', 3) + '。')
-    + inSlot('ex').map(w => `<span>而且<button class="l${w.l}" data-w="${w.id}">${label(w)}</button>。</span>`).join('');
+    + inSlot('ex').map(w => `<span>而且<button class="l${w.l}" data-w="${w.id}">${label(w)}</button>。</span>`).join('')
+    + (added().length ? `<div id="added">${added().map(saying).join('')}</div>` : '');
+  const list = $('added');
+  if (list) list.scrollTop = list.scrollHeight; // 只露最新的两行，前面的往上翻
   return SLOTS.every(([s]) => inSlot(s).length);
 }
 

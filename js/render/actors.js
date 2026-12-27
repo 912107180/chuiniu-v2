@@ -3,6 +3,7 @@ import { TAU, clamp } from '../core/util.js';
 import { game } from '../core/state.js';
 import { level } from '../core/sentence.js';
 import { B, K, RD, W, X, Y, dot, oval, ring, shape } from './canvas.js';
+import { drawAura, drawOutfit } from './facts.js';
 
 /* ---------- 对手 ---------- */
 const DRAW = {
@@ -51,12 +52,14 @@ const DRAW = {
 };
 
 export function drawFoe(e, ghost) {
-  X.save(); X.translate(e.x, e.y);
+  X.save(); X.translate(e.x, e.y - (e.lift || 0));
   const face = e.x > game.stage.w / 2 ? -1 : 1, bob = Math.sin(e.t * 9 + e.ph);
-  X.scale(e.z * face, e.z); X.rotate(e.st === 1 ? -.22 : e.st === 2 ? .18 : bob * .07);
+  X.scale(e.z * face, e.z); X.rotate(e.slip > 0 ? 1.4 : e.st === 1 ? -.22 : e.st === 2 ? .18 : bob * .07);
   X.lineJoin = X.lineCap = 'round'; X.lineWidth = 5;
   if (ghost) X.globalAlpha *= .55;
+  drawAura(e);
   DRAW[e.k](e, bob, e.fl > 0);
+  drawOutfit(e);
   if (e.boss || e.m > 2) { // 血条
     X.fillStyle = K; X.fillRect(-20, -46, 40, 8); X.fillStyle = Y; X.fillRect(-18, -44, 36 * clamp(e.hp / e.m, 0, 1), 4);
   }
@@ -68,7 +71,7 @@ export function drawFoe(e, ghost) {
 }
 
 /* ---------- 主角 ----------
- s 大小  a 透明度  sit 坐扁  up 举手  arm 伸手  shut 闭眼  m 嘴张多大  dr 醉了 */
+ s 大小  a 透明度  sit 坐扁  up 举手  arm 伸手  shut 闭眼  m 嘴张多大  dr 醉了  strong 胳膊粗  suit 光之巨人 */
 export function drawHero(x, y, z, o = {}) {
   X.save(); X.translate(x, y - z); X.lineJoin = X.lineCap = 'round';
   const s = o.s || 1;
@@ -76,9 +79,10 @@ export function drawHero(x, y, z, o = {}) {
   if (o.a) X.globalAlpha = o.a;
   if (o.sit) X.scale(1.15, .9);
   X.lineWidth = 4;
-  shape('M-17 22 Q-19 -2 -9 -8 L9 -8 Q19 -2 17 22Z', W, K); shape('M-17 9 L17 7 L17 13 L-17 15Z', RD);
+  shape('M-17 22 Q-19 -2 -9 -8 L9 -8 Q19 -2 17 22Z', o.suit ? '#d5dbe3' : W, K); shape('M-17 9 L17 7 L17 13 L-17 15Z', RD);
+  if (o.suit) { shape('M-9 -7 L0 8 L9 -7 L5 -7 L0 1 L-5 -7Z', RD); X.lineWidth = 2.5; oval(0, 3, 4, 4, '#5fd4ff', K); X.lineWidth = 4; }
   X.fillStyle = K; X.fillRect(-12, 22, 8, 6); X.fillRect(4, 22, 8, 6);
-  X.strokeStyle = K; X.lineWidth = 5; X.beginPath();
+  X.strokeStyle = K; X.lineWidth = o.strong ? 11 : 5; X.beginPath();
   if (o.up) { X.moveTo(-13, -2); X.lineTo(-26, -20); X.moveTo(13, -2); X.lineTo(26, -20); }
   else if (o.one) { X.moveTo(13, 0); X.lineTo(27, -18); }
   else { X.moveTo(-13, 0); X.lineTo(-22, 10); X.moveTo(13, 0); X.lineTo(o.arm ? 25 : 22, o.arm ? -6 : 10); }
