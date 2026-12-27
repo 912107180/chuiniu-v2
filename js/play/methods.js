@@ -42,8 +42,11 @@ export const TUNE = {
   },
   butt: {
     air: () => by('butt', .29, .29, .5),     // 滞空几秒
-    reach: () => by('butt', 84, 58, 58),
-    safe: .3,                                // 坐中了，落地后几秒内碰不着
+    reach: () => by('butt', 84, 58, 58) + (game.round.hero.big ? 24 : 0),
+    flat: .6,                                // 离中心多近（占范围几成）算正中，直接压扁
+    grow: 4,                                 // 一次坐到几个，下一坐更大
+    squash: .16,                             // 落地时人扁几秒
+    safe: () => (on('one') ? .4 : .3),       // 坐中了，落地后几秒内碰不着
     missStun: () => .5,                      // 坐空了要疼几秒，这期间没有保护。设成 0 就是怎么跳都不疼
     rest: () => (on('one') ? .42 : .03),
   },
@@ -207,7 +210,7 @@ const roar = {
 
 /** 一屁股坐空：愣住，而且没有落地保护 */
 function missed(G, h) {
-  G.stun = TUNE.butt.missStun(); G.sore = G.stun; h.safe = 0; h.next = null;
+  G.stun = TUNE.butt.missStun(); G.sore = G.stun; h.safe = 0; h.next = null; h.big = false;
   G.shake = calm ? 0 : 6;
   shout('坐空了！', h.x, h.y - 64, 1);
   tone(150, .12, .22, 'square', 60); tone(720, .32, .1, 'triangle', 420, 0, .08);
@@ -220,6 +223,7 @@ const butt = {
   },
   step(G, dt) {
     const h = G.hero, a = h.jump;
+    h.squash = Math.max(0, h.squash - dt);
     if (!a) {
       if (!h.next || !ready()) return;
       h.jump = { x0: h.x, y0: h.y, x1: h.next[0], y1: h.next[1], t: 0, T: TUNE.butt.air() };
@@ -232,15 +236,18 @@ const butt = {
       h.x = a.x0 + (a.x1 - a.x0) * a.t; h.y = a.y0 + (a.y1 - a.y0) * a.t; h.z = Math.sin(a.t * Math.PI) * 70;
       return;
     }
-    h.x = a.x1; h.y = a.y1; h.z = 0; h.jump = null; h.safe = TUNE.butt.safe;
-    const r = TUNE.butt.reach();
+    const T = TUNE.butt, r = T.reach();
+    h.x = a.x1; h.y = a.y1; h.z = 0; h.jump = null; h.safe = T.safe(); h.squash = T.squash;
     let n = 0, touched = 0;
     for (const e of [...G.foes]) {
-      if (hypot(e.x - h.x, (e.y - h.y) * 1.1) < r + e.r * .5) { touched++; n += hit(e, e.x - h.x + .1, e.y - h.y, 2); }
+      const d = hypot(e.x - h.x, (e.y - h.y) * 1.1);
+      if (d < r + e.r * .5) { touched++; n += hit(e, e.x - h.x + .1, e.y - h.y, 2, { flat: d < r * T.flat }); }
     }
-    if (!touched && TUNE.butt.missStun() > 0) return missed(G, h);
+    if (!touched && T.missStun() > 0) return missed(G, h);
+    h.big = n >= T.grow;
+    if (h.big) shout('下一坐更大！', h.x, h.y + 50);
     G.fx.push({ k: 'r', x: h.x, y: h.y + 12, r, l: .25, m: .25 });
-    G.cd = TUNE.butt.rest(); G.shake = calm ? 0 : 4;
+    G.cd = T.rest(); G.shake = calm ? 0 : 4;
     tone(110, .2, .22, 'sine', 50);
     applaud(n);
   },

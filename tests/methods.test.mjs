@@ -23,6 +23,18 @@ test('屁股：坐中了手感照旧，马上能接着跳', () => {
   assert.ok(G.hero.jump, '应该已经跳起来了');
 });
 
+test('屁股：一次坐 4 个，下一坐范围更大，只管一次；正中的压扁，边上的坐飞', () => {
+  const G = stage({ st: 'drunk', me: 'butt' });
+  for (let i = 0; i < 3; i++) put(G, 98 + i * 4, 300);
+  put(G, 150, 300);
+  down(100, 300); up(); run(.32);
+  assert.ok(G.hero.big);
+  assert.deepEqual(G.flying.map(f => !!f.flat), [true, true, true, false]);
+  const far = put(G, 300 + 75, 300);
+  down(300, 300); up(); run(.35);
+  assert.ok(far.dead, '平时够不着的，这次坐到了'); assert.ok(!G.hero.big);
+});
+
 test('屁股：打中没打死也算坐中', () => {
   const G = stage({ st: 'drunk', me: 'butt', fo: 'goose' });
   const e = put(G, 100, 300, { hp: 5 });

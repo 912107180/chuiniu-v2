@@ -28,8 +28,8 @@ export function begin() {
     cd: 0, stun: 0, sore: 0,               // 歇手、发愣、屁股疼
     asked: new Set(), ask: null,           // 被质问过的词、正在被质问的词
     ate: [NOODLE_TIME, NOODLE_TIME],       // 两碗面各剩几秒
-    // go 扫帚带着往哪冲，dash 正在冲、碰不着
-    hero: { x: H.w / 2, y: H.h * .62, z: 0, jump: null, next: null, safe: 0, go: null, dash: false },
+    // 扫帚：go 往哪冲，dash 正在冲、碰不着；屁股：big 下一坐更大，squash 刚落地还扁几秒
+    hero: { x: H.w / 2, y: H.h * .62, z: 0, jump: null, next: null, safe: 0, go: null, dash: false, big: false, squash: 0 },
     ptr: { d: 0, x: 0, y: 0 },             // 手指
     ink: 0, trail: [], struck: null, swept: 0, queued: null, // 扫帚这一笔，和歇手时先记着的下一笔
     stroke: 0, aim: null,                  // 这一笔划了几秒、扫帚朝哪边
@@ -186,7 +186,7 @@ export function stepFx(dt) {
   G.texts = G.texts.filter(t => t.l > 0);
   for (const f of G.flying) {
     f.l -= dt; f.e.x += f.vx * dt; f.e.y += f.vy * dt;
-    if (!f.nice) f.vy += 700 * dt;
+    if (!f.nice && !f.flat) f.vy += 700 * dt;
     f.a += f.va * dt;
   }
   G.flying = G.flying.filter(f => f.l > 0);

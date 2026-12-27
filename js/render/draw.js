@@ -129,6 +129,10 @@ function drawPerformer(G, t, dark, talking) {
   if (talking) mouth = .3 + Math.abs(Math.sin(t * 16)) * .7;
   X.save();
   if (m === 'broom' && broomLeft(G)) { X.translate(p.x, 0); X.scale(-1, 1); X.translate(-p.x, 0); }
+  if (p.squash > 0) { // 刚坐下，压扁一下
+    const f = p.squash / TUNE.butt.squash;
+    X.translate(p.x, p.y + 28); X.scale(1 + f * .4, 1 - f * .4); X.translate(-p.x, -p.y - 28);
+  }
   if (G.sore > 0) { X.translate(Math.sin(t * 55) * 2.5, 6); mouth = .9; } // 疼得直哆嗦
   if (m === 'roar' && G.charge > 0) { // 憋气鼓起来
     const f = clamp(G.charge / TUNE.roar.full(), 0, 1);
@@ -163,7 +167,9 @@ function drawCast(G, t, dark, talking) {
   if (!heroDone) drawPerformer(G, t, dark, talking);
 
   for (const f of G.flying) {
-    X.save(); X.translate(f.e.x, f.e.y); X.rotate(f.a); X.translate(-f.e.x, -f.e.y); X.globalAlpha = clamp(f.l * 3, 0, 1);
+    X.save(); X.translate(f.e.x, f.e.y + (f.flat ? 14 : 0)); X.rotate(f.a);
+    if (f.flat) X.scale(1.45, .25);
+    X.translate(-f.e.x, -f.e.y); X.globalAlpha = clamp(f.l * 3, 0, 1);
     drawFoe({ ...f.e, tk: 0, fl: 0 }); X.restore();
   }
 }

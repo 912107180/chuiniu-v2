@@ -18,9 +18,11 @@ export const shout = (s, x, y, big) => {
 /** 被说服的客气地离场 */
 export const bowOut = (e, dx) => game.round.flying.push({ e, vx: dx * 50, vy: -20, a: 0, va: 0, l: 1.1, nice: 1 });
 
-/** 打飞一个，(dx, dy) 是飞出去的方向。bowl：飞出去还能撞倒几层后面的 */
-export function kill(e, dx, dy, { bowl = 0 } = {}) {
-  game.round.flying.push({ e, vx: dx * rand(300, 460), vy: dy * 300 - rand(120, 220), a: 0, va: rand(-12, 12), l: .9, bowl, hits: 0 });
+/** 打飞一个，(dx, dy) 是飞出去的方向。bowl：飞出去还能撞倒几层后面的；flat：不飞，原地压扁 */
+export function kill(e, dx, dy, { bowl = 0, flat = false } = {}) {
+  game.round.flying.push(flat && !e.boss
+    ? { e, vx: 0, vy: 0, a: 0, va: 0, l: .55, flat }
+    : { e, vx: dx * rand(300, 460), vy: dy * 300 - rand(120, 220), a: 0, va: rand(-12, 12), l: .9, bowl, hits: 0 });
   dismiss(e);
 }
 
