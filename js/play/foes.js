@@ -28,6 +28,7 @@ export function makeFoe(boss, x, y, o = {}) {
     st: 0, an: 0,             // 狼的扑击阶段、鹅有没有生气
     kx: 0, ky: 0,             // 被打退的速度
     tk: 0,                    // 被说服的进度 0~1
+    heard: 0,                 // 到几秒为止，旁边都有人在劝
     g: on('gran') && Math.random() < .4, // 冲着奶奶去
     pt: rand(0, 1), sd: Math.random() < .5 ? -1 : 1, // 闭眼时的动静、重影在哪边
   };

@@ -146,10 +146,15 @@ test('一声吼：憋过头漏气，圈小、愣一下，得松手重按', () =>
   run(1); assert.equal(G.charge, 0, '没重按就不该又憋上');
 });
 
-test('讲道理：按住讲到服，服了就走，不会再管别人', () => {
-  const G = stage({ st: 'drunk', me: 'talk' }), a = put(G, 60, 300), b = put(G, 190, 380);
-  down(60, 300); run(.6); up(); run(3);
-  assert.ok(a.dead && !b.dead && b.tk === 0);
+test('讲道理：讲服的会去劝别人，最多往下传两层，劝不动的客气地走', () => {
+  const G = stage({ st: 'drunk', me: 'talk' }), foes = Array.from({ length: 12 }, (_, i) => put(G, 60 + (i % 4) * 40, 120 + (i >> 2) * 40));
+  down(60, 120); run(.6); up();
+  const direct = foes.filter(e => e.dead).length;
+  assert.ok(direct >= 1 && G.helpers.length === direct);
+  run(6);
+  const all = foes.filter(e => e.dead).length;
+  assert.ok(all > direct && all <= direct * 5, `直接讲服 ${direct} 个，一共 ${all} 个`); // 1 个能带走 2 个，那 2 个各带走 1 个
+  assert.equal(G.helpers.length, 0);
 });
 
 test('讲道理：冲到跟前就不听了，按着自己没用', () => {

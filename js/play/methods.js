@@ -1,6 +1,6 @@
 // 四种打法。每种可以有：
 //   down 按下、move 划动、up 松手、step 每一帧
-//   sway 改变单个对手这一帧怎么走（冲着奶奶去的不算）
+//   sway 改变单个对手这一帧怎么走
 //   talkTo 说服单个对手
 import { calm, clamp, hypot, pick } from '../core/util.js';
 import { game } from '../core/state.js';
@@ -55,6 +55,8 @@ export const TUNE = {
     time: () => by('talk', .48, .48, .95),   // 说服一个要几秒
     rest: () => (on('one') ? .4 : 0),
     tooClose: () => 48,                      // 离主角多近就听不进去了
+    spread: 2,                               // 讲服的能去劝几个，最多传几层
+    help: { time: .8, stay: 2.2, walk: 140, max: 24 }, // 帮忙劝：劝一个几秒、最多留几秒、走多快、同时几个
   },
 };
 
@@ -199,9 +201,9 @@ const roar = {
     if (G.charge > TUNE.roar.full() + TUNE.roar.leak) { letOut(G, true); G.ptr.d = 0; } // 得松手重按，不会自己又憋上
   },
   /** 憋气时把附近的吸过来，它们自己走得很慢 */
-  sway(G, e, go, ux, uy, d) {
+  sway(G, e, go, ux, uy, d, forGran) {
     const T = TUNE.roar;
-    if (G.charge <= 0 || d >= T.pullFrom) return;
+    if (forGran || G.charge <= 0 || d >= T.pullFrom) return;
     const f = Math.min(1, G.charge / T.full()) * (e.boss ? .4 : 1);
     go.v *= .25; go.sx *= .25; go.sy *= .25;
     if (d > e.r + 62) { go.sx += ux * T.pull * f; go.sy += uy * T.pull * f; }
@@ -254,9 +256,57 @@ const butt = {
 };
 
 /** 有的对手难说服，要多讲几倍时间 */
-const stubborn = e => (e.boss ? 3 : e.k === 'goose' && level('goose') ? 1.35 : 1) * (e.m > 2 && !e.boss ? 1.6 : 1);
+const tough = e => (e.boss ? 3 : e.m > 2 ? 1.6 : 1);
+const stubborn = e => tough(e) * (e.k === 'goose' && !e.boss && level('goose') ? 1.35 : 1);
+
+/** 讲服了：还能往下传，就先去劝别人；不然客气地走掉 */
+function convince(G, e, spread, words) {
+  dismiss(e);
+  shout(pick(words), e.x, e.y - 26);
+  if (spread > 0 && G.helpers.length < TUNE.talk.help.max) G.helpers.push({ e, spread, left: spread, l: TUNE.talk.help.stay, to: null });
+  else leave(G, e);
+}
+const leave = (G, e) => bowOut(e, e.x < G.hero.x ? -1 : 1);
+
+/** 找最近的去劝，已经有人在劝的往后排 */
+function nearest(G, from) {
+  let best = null, min = 1e9;
+  for (const e of G.foes) {
+    if (e.dead) continue;
+    const d = hypot(e.x - from.x, e.y - from.y) + (G.t < e.heard ? 80 : 0);
+    if (d < min) { min = d; best = e; }
+  }
+  return best;
+}
+
+function persuade(G, dt) {
+  const T = TUNE.talk.help;
+  for (const c of [...G.helpers]) {
+    c.l -= dt; c.e.t += dt;
+    if (!c.to || c.to.dead) c.to = nearest(G, c.e);
+    const e = c.to;
+    if (!e || c.left <= 0) continue;
+    const dx = e.x - c.e.x, dy = e.y - c.e.y, d = hypot(dx, dy) || 1;
+    if (d > c.e.r + e.r + 8) { c.e.x += dx / d * T.walk * dt; c.e.y += dy / d * T.walk * dt; continue; }
+    e.heard = G.t + .15;
+    e.tk += dt / (T.time * tough(e));
+    if (e.tk < 1) continue;
+    c.left--; c.to = null;
+    convince(G, e, c.spread - 1, ['有道理', '服了', '我也服了', '说得对']);
+  }
+  G.helpers = G.helpers.filter(c => {
+    if (c.l > 0 && c.left > 0) return true;
+    leave(G, c.e);
+    return false;
+  });
+}
 
 const talk = {
+  step: persuade,
+  /** 有人在旁边劝，走得慢 */
+  sway(G, e, go) {
+    if (G.t < e.heard) { go.v *= .3; go.sx *= .3; go.sy *= .3; }
+  },
   /** 手指圈里的停下来听讲；已经冲到跟前的听不进去。在听的返回 true */
   talkTo(G, e, dt, fdt, go, talking) {
     e.deaf = 0;
@@ -267,10 +317,8 @@ const talk = {
     if (e.st === 1) e.w += fdt * .7;
     return true;
   },
-  /** 说服了，客气地走掉 */
   won(G, e) {
-    dismiss(e); bowOut(e, e.x < G.hero.x ? -1 : 1);
-    shout(pick(['有道理', '服了', '打扰了', '我错了']), e.x, e.y - 26);
+    convince(G, e, TUNE.talk.spread, ['有道理', '服了', '打扰了', '我错了']);
     G.cd = TUNE.talk.rest();
   },
 };

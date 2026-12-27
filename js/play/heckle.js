@@ -56,6 +56,7 @@ export function change(id, l) {
   if (l === 2 && (id === 'three' || id === 'bug')) G.foes = G.foes.map(remake);
   if (l === 0 && s === 'fo') G.foes = G.foes.map(e => (e.boss ? e : remake(e)));
   G.ate = [7, 7];
+  for (const c of G.helpers) c.to = null; // 对手可能换过一批了
   emit('sentence'); emit('hud');
 }
 

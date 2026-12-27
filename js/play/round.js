@@ -34,6 +34,7 @@ export function begin() {
     ink: 0, trail: [], struck: null, swept: 0, queued: null, // 扫帚这一笔，和歇手时先记着的下一笔
     stroke: 0, aim: null,                  // 这一笔划了几秒、扫帚朝哪边
     charge: 0,                             // 憋气几秒了
+    helpers: [],                           // 讲服了、正在帮忙劝别人的
     combo: 0, comboLeft: 0, best: 0,       // 连着打发了几个、还剩几秒会断、这局最长多少
     freeze: 0,                             // 打中一片时，台上停住几秒
     fx: [], texts: [], cheer: 0, shake: 0, slow: 0, hint: 2.6,
@@ -126,7 +127,7 @@ function stepFoes(G, dt, fdt, M) {
     const forGran = e.g && gran, T = forGran ? gran : h;
     let dx = T.x - e.x, dy = T.y - e.y, d = hypot(dx, dy) || 1;
     const ux = dx / d, uy = dy / d, go = steer(e, ux, uy, d, fdt);
-    if (!forGran) M.sway?.(G, e, go, ux, uy, d);
+    M.sway?.(G, e, go, ux, uy, d, forGran);
 
     if (M.talkTo?.(G, e, dt, fdt, go, talking)) {
       if (e.tk >= 1) { M.won(G, e); served++; continue; }

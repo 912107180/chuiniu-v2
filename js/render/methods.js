@@ -3,6 +3,7 @@ import { hypot } from '../core/util.js';
 import { level, on } from '../core/sentence.js';
 import { TUNE, roarBest, roarReach } from '../play/methods.js';
 import { K, W, X, Y, oval, ring, shape, text } from './canvas.js';
+import { drawFoe } from './actors.js';
 
 /** 扫帚划过的一道 */
 function streak(points, width, alpha, ink) {
@@ -35,6 +36,11 @@ export const drawMethod = {
     else if (h.jump) { X.strokeStyle = ink; X.lineWidth = 4; ring(h.jump.x1, h.jump.y1, r); }
   },
   talk(G, t, ink, talking) {
+    for (const c of G.helpers) {
+      X.strokeStyle = Y; X.lineWidth = 4; ring(c.e.x, c.e.y, c.e.r + 11);
+      drawFoe({ ...c.e, tk: 0, fl: 0 });
+      if (c.to) text('听他的', c.e.x, c.e.y - c.e.r - 14, 14);
+    }
     if (!talking) return;
     const r = TUNE.talk.reach();
     X.strokeStyle = ink; X.lineWidth = 4; X.setLineDash([6, 8]); X.lineDashOffset = -t * 40; ring(G.ptr.x, G.ptr.y, r); X.setLineDash([]);
