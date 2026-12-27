@@ -4,7 +4,7 @@ import { game, put, run, stage } from './helper.mjs';
 import { RAID } from '../js/data/words.js';
 import { pay } from '../js/core/sentence.js';
 import { heckle, reply, rollTier } from '../js/play/heckle.js';
-import { begin, encore, retry } from '../js/play/round.js';
+import { begin, encore, end, retry } from '../js/play/round.js';
 import { RAIDER } from '../js/play/foes.js';
 
 /** 让台下针对某个词，用第 tier 档质问，再回答 l */
@@ -67,4 +67,16 @@ test('答完质问，一小会儿碰不着', () => {
   const G = stage({ fo: 'wolf' }), h = G.hero;
   ask(G, 'one', 0, 0); put(G, h.x, h.y); run(.8); assert.equal(G.face, 3);
   run(.8); assert.equal(G.face, 2);
+});
+
+test('加码的数量不会让赏钱变少', () => {
+  const offered = tier => {
+    const seen = new Set();
+    for (let i = 0; i < 60; i++) {
+      stage({ nu: 'twelve' }); const w = game.words.find(w => w.id === 'twelve'); w.l = 2; w.tier = tier;
+      end(true); game.ending.encores.forEach(k => seen.add(k));
+    }
+    return seen.has('hundred');
+  };
+  assert.deepEqual([0, 1, 2, RAID].map(offered), [true, true, false, false]);
 });

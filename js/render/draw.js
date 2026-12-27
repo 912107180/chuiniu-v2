@@ -35,7 +35,7 @@ function drawPlay(t) {
   if (on('noodle')) for (let i = 0; i < level('noodle'); i++) drawBowl(i, G, t, dark);
   const talking = method() === 'talk' && G.ptr.d;
   drawCast(G, t, dark, talking);
-  if (!dark) for (const e of G.foes) if (e.raid) text('踢馆的', e.x, e.y - e.r * 2 - 24, 20);
+  if (!dark) for (const e of G.foes) if (e.raid) text('踢馆的', e.x, e.y - e.z * 46 - 10, 20); // 在血条上面
   drawMethod[method()](G, t, ink, talking);
   for (const f of G.fx) if (f.k === 'r') { // 冲击圈
     const q = f.l / f.m;

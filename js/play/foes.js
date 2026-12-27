@@ -66,7 +66,7 @@ export function spawn() {
     }
     G.foes.push(makeFoe(boss, x, y));
     if (boss === RAIDER) {
-      shout('踢馆的来了！', clamp(x, 90, H.w - 90), clamp(y, 90, H.h - 90), 1);
+      shout('踢馆的来了！', clamp(x, 120, H.w - 120), clamp(y, 90, H.h - 90), 1);
       tone(120, .6, .25, 'sawtooth', 60);
       G.hint = 2.6; emit('hint', '放倒大块头，全场就泄气');
     }

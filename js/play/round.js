@@ -2,7 +2,7 @@
 import { calm, clamp, hypot, rand } from '../core/util.js';
 import { BOSSES, RAID, TIERS, WORDS } from '../data/words.js';
 import { game } from '../core/state.js';
-import { count, foeKind, level, method, on, pay, raided } from '../core/sentence.js';
+import { count, foeKind, inSlot, level, method, on, pay, raided, wordMult } from '../core/sentence.js';
 import { save } from '../core/store.js';
 import { clap, hiss, startAudio, tone } from '../core/audio.js';
 import { emit } from '../core/bus.js';
@@ -221,8 +221,8 @@ export function end(win) {
 /** “就这？”——抽三个能往上加的词 */
 function pickEncores() {
   const pool = Object.keys(WORDS).filter(k => (WORDS[k].s === 'st' || WORDS[k].s === 'ex') && level(k) < 0), got = [];
-  if (level('three') >= 0) pool.push('twelve');
-  if (level('twelve') >= 0) pool.push('hundred');
+  const more = level('three') >= 0 ? 'twelve' : level('twelve') >= 0 ? 'hundred' : '';
+  if (more && WORDS[more].m > wordMult(inSlot('nu')[0])) pool.push(more); // 嘴硬过的数量可能已经更值钱，换掉反而亏
   while (got.length < 3 && pool.length) got.push(...pool.splice((Math.random() * pool.length) | 0, 1));
   return got;
 }

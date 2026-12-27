@@ -26,7 +26,8 @@ const encoreCard = k => {
 };
 
 function showWin(p, E) {
-  p.innerHTML = `<h2>圆上了！赏钱 ${fmt(E.v)} 文</h2><p>${raided() ? '连踢馆的都服了！' : ''}最长 ${E.best} 连。</p>`
+  const praise = (raided() ? '连踢馆的都服了！' : '') + (E.best > 1 ? `最长 ${E.best} 连。` : '');
+  p.innerHTML = `<h2>圆上了！赏钱 ${fmt(E.v)} 文</h2>${praise && `<p>${praise}</p>`}`
     + (E.encores.length
       ? `<p>听众还不过瘾：“就这？”加一句再演一遍，赏钱翻倍；吹破了，一文都没有。</p><div class="g">${E.encores.map(encoreCard).join('')}</div>`
       : '<p>词都用光了，你把能吹的全吹了。</p>')
